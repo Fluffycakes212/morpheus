@@ -46,6 +46,13 @@ the phone already runs Fenrir:
 - Tested on the phone: boot and vendor_boot on both slots overwritten with random data, restored from the card
   in the menu, Android booted, checksums equal to the originals.
 
+### Works without a custom recovery
+- Morpheus is part of the bootloader, so it starts before Android and before any recovery. The boot menu, fastboot
+  and SD backup/restore keep working even if the recovery is missing or broken.
+- If your custom ROM doesn't allow a custom recovery to be flashed (or overwrites it), you can still use one without
+  flashing it: pick **Fastboot** in the menu, then run `fastboot boot <recovery>.img` on the PC. The recovery starts
+  from RAM once; nothing on the phone is changed. The image must be a boot image with header v3 or v4.
+
 ### Not a feature yet: dual boot
 Dual booting is **not** supported yet. The lk image is too small to hold it next to the current features, and it
 needs further testing before it is added. It may also be discontinued and never added.
