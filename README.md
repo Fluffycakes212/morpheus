@@ -27,7 +27,18 @@ It is an lk file, not a ROM: Android and its data stay as they are. Only for the
 - Tested on the phone: boot and vendor_boot on both slots overwritten with random data, restored from the card
   in the menu, Android booted, checksums equal to the originals.
 
-## Files
+## Download
+From [Releases](https://github.com/Fluffycakes212/morpheus/releases/latest):
+
+| File | What |
+|---|---|
+| `x6833b-fenrir-morpheus-v19-font8.bin` | Current version: several backups on the card, restore from any of them, delete old ones |
+| `x6833b-fenrir-morpheus-v19-font8-single-backup.bin` | Previous version: one backup on the card (a new backup replaces the old one) |
+| `morpheus-v19-source.zip` | Source code and build script |
+
+Check the images against `SHA256SUMS` before flashing.
+
+## Files in this repo
 | File | What |
 |---|---|
 | `source/` | Build scripts and C code (see `source/README.md`) |
