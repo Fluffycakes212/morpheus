@@ -22,6 +22,13 @@ It is an lk file, not a ROM: Android and its data stay as they are.
 | Kernel | Trinity 5.10.269 (KagamiChihiro + KernelSU Next) |
 | Bootloader | Fenrir lk, reports locked / green |
 
+**ROM:** stock or custom does not matter: Morpheus only replaces the lk, not Android. What matters is whether
+the phone already runs Fenrir:
+- **Already on Fenrir:** flash lk_a, no format needed. Android and your data stay as they are (tested).
+- **Not on Fenrir yet (stock lk):** follow the Fenrir post first. It lists a data format, because the reported
+  boot state changes (unlocked/orange to locked/green) and the encryption may stop opening. Back up first;
+  format only if it bootloops or asks for a password.
+
 ## Features
 - Boot manager on every start: Normal boot, Recovery, Fastboot, Reboot, Power off, 10 s auto boot.
 - External storage: SD card name, size, free space and % available (USB drives are not supported).
