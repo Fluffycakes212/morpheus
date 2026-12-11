@@ -3,6 +3,10 @@
 Morpheus is a boot manager and SD card backup tool built into the Fenrir lk (the bootloader).
 It is an lk file, not a ROM: Android and its data stay as they are.
 
+> [!CAUTION]
+> **NOBODY IS RESPONSIBLE FOR BRICKED DEVICES.** Morpheus replaces your phone's bootloader (lk). If something goes
+> wrong, it can permanently brick your phone. You use it at your own risk.
+
 <p align="center">
   <img src="1_boot_manager.png" width="250" alt="Boot manager">
   <img src="2_external_storage.png" width="250" alt="External storage">
