@@ -1,12 +1,15 @@
-/* "External storage" in the boot manager */
+/* "External storage" in the boot manager (layout: design/storage_preview.py):
+ *   device list (SD card with free space + %, USB drive greyed) -> SD card screen (card facts, Back up / Restore)
+ *   -> backup: per-partition pick -> progress -> done;  restore: pick (rules) -> confirm -> 3-step progress -> done.
+ * Engines: backup.c. Drawing: the menu's primitives (ui.h). Keys: VOL up/down move, POWER selects / ticks. */
 #include "ovl.h"
 #include "ui.h"
 
-#define B_PCT 40                        /* menu state block: battery % */
+#define B_PCT 40                        /* menu state block: battery % (from the menu's info) */
 #define MIN_BATT 30
 #define W SCR_W
 
-/* ---------- small drawing helpers */
+/* ---------- small drawing helpers ---------- */
 static int slen(const char *s) { int n = 0; while (s[n]) n++; return n; }
 static int tw(const char *s) { return slen(s) * CW * 2; }
 
@@ -77,7 +80,7 @@ static void logl(int y, int tag, const char *msg, int c)
 	m_text(72 + 6 * CW * 2 + 20, y, msg, 2, c, 0);
 }
 
-/* ---------- keys */
+/* ---------- keys ---------- */
 static void wait_release(void)
 {
 	do {
@@ -101,7 +104,7 @@ static int get_key(void)                /* 0 VOL up, 1 VOL down, 2 POWER */
 	}
 }
 
-/* ---------- card facts */
+/* ---------- card facts ---------- */
 struct info {
 	char name[6], size[16], free[16];
 	u64 bytes, freeb;
@@ -162,7 +165,7 @@ void storage_probe(u8 *st)
 		return;
 	card_info(&in, msg, 0);
 	sd_hw_off();
-	d = malloc(32);                         /* the menu keeps the pointer */
+	d = malloc(32);                         /* the menu keeps the pointer (lk heap, once per menu) */
 	if (!d)
 		return;
 	if (in.err)
@@ -174,7 +177,7 @@ void storage_probe(u8 *st)
 		*(u32 *)(st + B_SOON) &= ~(1u << STORE);
 }
 
-/* ---------- confirm pop-up: 1 = Yes */
+/* ---------- confirm pop-up: 1 = Yes (default No) ---------- */
 static int confirm(const char *title, const char *const *lines, int n)
 {
 	int x = 120, y = 1180, w = W - 240, h = 120 + 48 * n + 110, i, yy, bw = 220, gap = 80, bx = (W - 2 * 220 - 80) / 2;
@@ -207,20 +210,20 @@ static int confirm(const char *title, const char *const *lines, int n)
 	}
 }
 
-/* ---------- partition pick lists */
+/* ---------- partition pick lists ---------- */
 static const char *const gname[3] = { "BOOT IMAGES", "SYSTEM", "RADIO / IMEI" };
 
-/* rows: -1 = "All partitions" */
+/* rows: -1 = "All partitions" (backup only), 0..NPART-1, NPART = Start, NPART+1 = Back */
 struct pick {
 	int restore;
 	u32 mask, avail;                /* ticked / selectable */
 	u64 size[NPART];
 	struct bk *b;
 	int other;                      /* restore: backup from another phone */
-	int y[NPART + 3];               /* screen y of each row */
+	int y[NPART + 3];               /* screen y of each row (index row + 1) */
 	u64 freeb;
 	int batt;
-	u32 num;                        /* backup: the new number */
+	u32 num;                        /* backup: the new number; restore: the source */
 };
 
 #define SUPER 16
@@ -417,7 +420,7 @@ static int pick_run(struct pick *p)
 	}
 }
 
-/* ---------- progress */
+/* ---------- progress ---------- */
 struct pstate {
 	struct prog pg;
 	int restore, logy0, nlog;
@@ -474,7 +477,7 @@ static void prog_draw(struct prog *pg)
 	m_flush();
 }
 
-/* runs backup (restore = 0) or restore */
+/* runs backup (restore = 0) or restore (from backup num); shows the result; waits for POWER */
 static void run_job(int restore, u32 num, u32 mask, struct bk *b)
 {
 	struct pstate s;
@@ -519,7 +522,7 @@ static void run_job(int restore, u32 num, u32 mask, struct bk *b)
 		;
 }
 
-/* ---------- list of backups */
+/* ---------- list of backups ---------- */
 #define VIS 12                          /* rows on screen */
 static void set_row(int y, struct bset *b, int on, int newest, int grey)
 {
@@ -538,7 +541,7 @@ static void set_row(int y, struct bset *b, int on, int newest, int grey)
 		m_text(72, y + 46, "incomplete (no BACKUP.TXT)", 2, on ? C_WHITE : C_WARN, 0);
 }
 
-/* returns the chosen index, or -1 for Back */
+/* returns the chosen index, or -1 for Back. restore: incomplete backups can't be chosen */
 static int set_pick(const char *title, struct bset *s, int n, int restore)
 {
 	int sel, top = 0, k, i, y, by;
@@ -588,7 +591,7 @@ static struct bset *load_sets(u32 *n)
 	return s;
 }
 
-/* ---------- backup / restore / delete */
+/* ---------- backup / restore / delete ---------- */
 static void do_backup(u8 *st, struct info *in)
 {
 	struct pick *p = malloc(sizeof(*p));
@@ -721,7 +724,7 @@ static void do_delete(void)
 		free(set);
 }
 
-/* ---------- SD card screen */
+/* ---------- SD card screen ---------- */
 enum { A_BACKUP, A_RESTORE, A_DELETE, A_BACK, NA };
 
 static void card_screen(u8 *st)
@@ -809,7 +812,7 @@ again:
 	}
 }
 
-/* ---------- device list */
+/* ---------- device list (External storage) ---------- */
 void storage_open(u8 *st)
 {
 	char msg[96], l[64];
@@ -874,5 +877,5 @@ void storage_open(u8 *st)
 	}
 	*(char **)(st + B_DESC5) = 0;
 	*(u32 *)(st + B_SOON) |= 1u << STORE;
-	storage_probe(st);                      /* the menu row may have changed */
+	storage_probe(st);                      /* the menu row may have changed (card swapped) */
 }

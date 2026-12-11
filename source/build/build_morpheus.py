@@ -1,45 +1,64 @@
-# Morpheus v15: replaces the v6 boot menu look in the v11 image
+# Morpheus v15: replaces the v6 boot menu look in the v11 image (v11 = v6 menu + fastboot boot + fetch).
+# Usage: build_morpheus.py <v11.bin> <out.bin>
+#
+# Same hook and behaviour as v6 (b 0x400 at 0xa6c8, charger rule, POWER selects) plus a 10 s auto-boot
+# timer (lk ms clock 0xd794; any key stops it; never started after a crash boot) and a live fastboot LOG.
+# Screen per docs/DESIGN.md (layout data in build/morpheus_layout.py). Space used (all audited free on v11):
+#   A  lk+0x400..0xd00   main logic (overwrites the v6 menu code; only the hook references it)
+#   B  lk+0x8c900..0x8d000 drawing primitives, fastboot screen + log hooks (cave3 after fetch, executable)
+#   C  lk+0xe44..0xff0  fastboot log core (cave1 tail after fastboot boot, executable; v13 kept data here)
+#   D  lk+0x2120..0x2400 data: display list, title bitmap, palette, strings (cave2 after the font)
+#   D3 lk+0xc0b60..0xc1000 data overflow (zero padding at the end of rodata; nothing references it)
+# Fastboot screen: 0x57cc `bl 0x1cf7c` (logo) -> fbs_h1 and 0x5c34 `bl 0x5088` -> fbs_h2 both draw it;
+# fbs_h1 falls back to the logo when there is no display.
+# Fastboot LOG hooks: 0x549c `blr x8` (command handler call) -> fbl_cmd, okay's `b ack` 0x504c -> fbl_okay,
+# fail's `bl ack` 0x5020 -> fbl_failh, unknown command printf 0x53fc -> fbl_unk. The log keeps no state in
+# RAM: the framebuffer is the state (see morpheus_layout FB_LOG_*).
+# The v6 font at lk+0x1880 is reused. fbb (0xd00..0xe43) and fetch (0x8c5bc..0x8c8ff) are untouched.
 import sys, os, re, hashlib, keystone, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import morpheus_layout as L
+import device as DV                       # the device file (build/devices/<MORPHEUS_DEVICE>/device.py)
+from device import mov64
 
 SRC, DST = sys.argv[1], sys.argv[2]
-SRC_SHA = "4be5d2b4"  # v11-fetch
-LK_OFF, LK_SIZE = 0x200, 0xe0ec8
-A, A_END = 0x400, 0xd00
-B, B_END = 0x8c900, 0x8d000
-D, D_END = 0x2120, 0x2400
-C, C_END = 0xe44, 0xff0  # v13 used it for data
-D3, D3_END = 0xc0b60, 0xc1000  # zero padding at the end of rodata
-FB_HOOK1, FB_LOGO = 0x57cc, 0x1cf7c  # fastboot entry: `bl show_fastboot_logo` -> fbs_h1
-FB_HOOK2, FB_START = 0x5c34, 0x5088  # after all variables are published: `bl fastboot_init` -> fbs_h2
-VARLIST = 0x112060  # fastboot variable list head: node {next, name, value}
-STRCMP = 0x60654
-FONT = 0x1880
-CURTIME = 0xd794  # lk ms clock (u32)
-MEMCPY = 0x60330; PRINTF = 0x5f9b4
-FB_STATE = 0x112050  # fastboot state: 1 = command running, no reply yet
-FB_ACK = 0x4e9c  # ack(code "OKAY"/"FAIL", reason): sends the reply
-H_CMD, H_OKAY, H_FAIL, H_UNK = 0x549c, 0x504c, 0x5020, 0x53fc
-S_LK_UNKCMD, S_LK_NOREPLY = 0x8dde8, 0x8ddc0
+SRC_SHA = DV.IN_MORPHEUS                 # v11-fetch
+LK_OFF, LK_SIZE = DV.LK_OFF, DV.LK_SIZE
+A, A_END = DV.MORPHEUS_A
+B, B_END = DV.MORPHEUS_B
+D, D_END = DV.MORPHEUS_D
+C, C_END = DV.MORPHEUS_C                  # v13 used it for data; now code
+D3, D3_END = DV.MORPHEUS_D3               # zero padding at the end of rodata; no refs
+FB_HOOK1, FB_LOGO = DV.HOOK_FB_LOGO, DV.FB_LOGO     # fastboot entry: `bl show_fastboot_logo` -> fbs_h1
+FB_HOOK2, FB_START = DV.HOOK_FB_START, DV.FB_START  # after all variables are published: `bl fastboot_init` -> fbs_h2
+VARLIST = DV.FB_VARLIST                  # fastboot variable list head: node {next, name, value}
+STRCMP = DV.STRCMP
+FONT = DV.FONT10
+CURTIME = DV.CURTIME                     # lk ms clock (u32)
+MEMCPY = DV.MEMCPY; PRINTF = DV.PRINTF
+FB_STATE = DV.FB_STATE                   # fastboot state: 1 = command running, no reply yet
+FB_ACK = DV.FB_ACK                       # ack(code "OKAY"/"FAIL", reason): sends the reply
+H_CMD, H_OKAY, H_FAIL, H_UNK = DV.H_CMD, DV.H_OKAY, DV.H_FAIL, DV.H_UNK
+S_LK_UNKCMD, S_LK_NOREPLY = DV.S_LK_UNKCMD, DV.S_LK_NOREPLY
 
-DETECT_KEY=0x1cb30; UDELAY=0x5e168; WDT_KICK=0x39bd0; V_INIT=0x3983c
-RET_SETMODE=0xA60C; HOOK=0xA6C8
-BOOT_REASON=0x3470; CHG_CHECK=0x17728; NORMAL_BR_TABLE=0xc1380
-GET_SUFFIX=0x16f90; GET_VBAT=0x16cc0; WDT_STATUS=0x12c68; EXP_TYPE=0x12c98
-EXP_TBL=0xc13a8; HW_TBL=0xc14b0; BR_TBL=0xc15e4
-SNPRINTF=0x5ed00; STRLEN=0x60728; SETCOLOR=0x3970c; DISP_UPDATE=0x46fbc; HALT=0x183d4
-VBASE=0x1bf000  # +0xdd0 ctx, +0xdf8 fb, +0xddc fg, +0xde4 bg
+DETECT_KEY=DV.DETECT_KEY; UDELAY=DV.UDELAY; WDT_KICK=DV.WDT_KICK; V_INIT=DV.V_INIT
+RET_SETMODE=DV.RET_SETMODE; HOOK=DV.HOOK_MENU
+BOOT_REASON=DV.BOOT_REASON; CHG_CHECK=DV.CHG_CHECK; NORMAL_BR_TABLE=DV.NORMAL_BR_TABLE
+GET_SUFFIX=DV.GET_SUFFIX; GET_VBAT=DV.GET_VBAT; WDT_STATUS=DV.WDT_STATUS; EXP_TYPE=DV.EXP_TYPE
+EXP_TBL=DV.EXP_TBL; HW_TBL=DV.HW_TBL; BR_TBL=DV.BR_TBL
+SNPRINTF=DV.SNPRINTF; STRLEN=DV.STRLEN; SETCOLOR=DV.SETCOLOR; DISP_UPDATE=DV.DISP_UPDATE; HALT=DV.HALT
+VBASE=DV.pg(DV.VIDEO_CTX)                 # video globals page: ctx, fb, fg, bg
+assert all(DV.pg(a) == VBASE for a in (DV.VIDEO_FB, DV.VIDEO_FG, DV.VIDEO_BG))
 NI = len(L.ITEMS)
 def pg(a): return a & ~0xfff
 def lo(a): return a & 0xfff
 
-# ---------------- data
+# ---------------- data (cave2) ----------------
 data_items = [
     ("d_hdr",   L.encode_static(L.HEADER)),
     ("d_main",  L.encode_static(L.MAIN)),
     ("d_fb",    L.encode_static(L.FB)),
-    ("s_fbvars", b"".join(n.encode() + b"\0" for n in L.FB_VARS) + b"\0"),  # empty name ends the list
+    ("s_fbvars", b"".join(n.encode() + b"\0" for n in L.FB_VARS) + b"\0"),   # empty name ends the list
     ("s_dash",  b"-\0"),
     ("d_title", L.TITLE_BITS),
     ("d_itemy", b''.join(y.to_bytes(2, 'little') for y in L.ITEM_Y)),
@@ -54,7 +73,7 @@ data_items = [
     ("s_qv",    b"?V\0"),
     ("s_reboot", b"reboot\0"),
     ("s_fslotc", b"slot %s\0"),
-    ("s_fbv",   b"%d.%02dV %d\0"),  # "%" appended by code
+    ("s_fbv",   b"%d.%02dV %d\0"),          # "%" appended by code (no %% reliance)
     ("s_freason", L.S_REASON.encode() + b"\0"),
     ("s_nocrash", L.S_NOCRASH.encode() + b"\0"),
     ("s_crashed", L.S_CRASHED.encode() + b"\0"),
@@ -63,13 +82,13 @@ data_items = [
     ("s_tcrash", L.S_TCRASH.encode() + b"\0"),
 ]
 # first fit: cave2, then the rodata end padding
-FONT_END = 0x2120
-D0 = FONT if L.FONT_KIND == 'lk8x16' else D  # font8: the old font bytes are free
-REGIONS = [[D0, 0x2300 if L.STORAGE else D_END, bytearray()], [D3, D3_END, bytearray()]]
+FONT_END = FONT + 96*23                   # end of the v6 font_10x18
+D0 = FONT if L.FONT_KIND == 'lk8x16' else D      # font8: the old font bytes are free (zeroed below)
+REGIONS = [[D0, DV.MORPHEUS_D_STORAGE_END if L.STORAGE else D_END, bytearray()], [D3, D3_END, bytearray()]]
 Dd = {}
 for name, blob in data_items:
     for base, end, buf in REGIONS:
-        pad = len(buf) & 1  # halfword tables stay aligned
+        pad = len(buf) & 1                     # halfword tables stay aligned
         if base + len(buf) + pad + len(blob) <= end:
             buf += bytes(pad); Dd[name] = base + len(buf); buf += blob; break
     else:
@@ -79,22 +98,22 @@ assert all(len(t) == 6 for t in L.TAGS) and L.OK + L.T_RUN == L.WHITE
 # x28 block (on the stack): screen + state
 B_FB, B_W, B_H, B_BPP, B_STRIDE, B_FG, B_BGC = 0, 8, 12, 16, 20, 24, 28
 B_CRASH, B_MV, B_PCT, B_REASON, B_EXP, B_STAT = 32, 36, 40, 48, 56, 60
-B_PAL, B_SLOT, B_BATT, B_SUF, B_BUF = 64, 128, 140, 160, 168  # pal 16x4; buf 80 -> 248
-FRAME = 0x160  # 0x60 saved regs + 0x100 block
-# storage builds
+B_PAL, B_SLOT, B_BATT, B_SUF, B_BUF = 64, 128, 140, 160, 168      # pal 16x4; buf 80 -> 248
+FRAME = 0x160                                                       # 0x60 saved regs + 0x100 block
+# storage builds (MORPHEUS_STORAGE=1): run-time SOON mask + item 5 description pointer (set by the SD code)
 B_SOON, B_DESC5 = 256, 264
 if L.STORAGE:
     FRAME = 0x180
 SOONLD = f"ldr  w9, [x28, #{B_SOON}]" if L.STORAGE else f"mov  w9, #{L.SOON_MASK:#x}"
-# hook sites the SD builder
+# hook sites the SD builder (build/add_sdcard.py) turns into calls: a `nop` after these exact instructions
 HK_PROBE_SIG = (f"str  xzr, [x28, #{B_DESC5}]", "mov  x0, x28", "nop")
 HK_OPEN_SIG = ("mov  x0, x28", "mov  x1, #0x5354", "nop")
 
-def ld(reg, name):  # address of a data label
+def ld(reg, name):   # address of a data label (keystone mis-encodes `adr` to an absolute address)
     a = Dd[name]
     return f"adrp {reg}, {pg(a):#x}\n    add  {reg}, {reg}, #{lo(a):#x}"
 
-# text glyph loop: the AOSP 10x18 bit-packed font in cave2
+# text glyph loop: the AOSP 10x18 bit-packed font in cave2, or lk's own 8x16 font (variant font8)
 TEXT_10x18 = r'''lbl_tch:
     ldrb w9, [x19], #1
     cbz  w9, lbl_tdone
@@ -177,7 +196,9 @@ lbl_tskip:
 TEXT_LOOP = (TEXT_LK if L.FONT_KIND == 'lk8x16' else TEXT_10x18) % dict(
     fpg=hex(pg(L.LKFONT if L.FONT_KIND == 'lk8x16' else FONT)), flo=hex(lo(L.LKFONT if L.FONT_KIND == 'lk8x16' else FONT)))
 
-# ---------------- chunk B: primitives
+# ---------------- chunk B: primitives (cave3) ----------------
+# fill(x,y,w,h,ci) leaf, clips right/bottom; box(x,y,w,h,ci) 2 px outline;
+# text(x,y,str,scale,ci,spacing) -> w0 end x, x1 past the NUL; title(); dlist(x0)
 def make_b(G):
   return f"""
 fill:
@@ -399,9 +420,9 @@ flush:
 grestore:
     adrp x8, {VBASE:#x}
     ldr  w0, [x28, #{B_FG}]
-    str  w0, [x8, #0xddc]
+    str  w0, [x8, #{lo(DV.VIDEO_FG):#x}]
     ldr  w0, [x28, #{B_BGC}]
-    str  w0, [x8, #0xde4]
+    str  w0, [x8, #{lo(DV.VIDEO_BG):#x}]
     ret
 
 // gsetup: x28 block <- display geometry, saved fg/bg, native palette. w0 = 0 if no display.
@@ -411,10 +432,10 @@ gsetup:
     stp  x19, x20, [sp, #16]
     bl   {V_INIT:#x}
     adrp x8, {VBASE:#x}
-    ldr  x9, [x8, #0xdd0]
+    ldr  x9, [x8, #{lo(DV.VIDEO_CTX):#x}]
     mov  w0, #0
     cbz  x9, lbl_gsret
-    ldr  x10, [x8, #0xdf8]
+    ldr  x10, [x8, #{lo(DV.VIDEO_FB):#x}]
     cbz  x10, lbl_gsret
     str  x10, [x28, #{B_FB}]
     ldp  w11, w12, [x9, #0x14]
@@ -423,9 +444,9 @@ gsetup:
     str  w13, [x28, #{B_BPP}]
     mul  w14, w11, w13
     str  w14, [x28, #{B_STRIDE}]
-    ldr  w0, [x8, #0xddc]
+    ldr  w0, [x8, #{lo(DV.VIDEO_FG):#x}]
     str  w0, [x28, #{B_FG}]
-    ldr  w0, [x8, #0xde4]
+    ldr  w0, [x8, #{lo(DV.VIDEO_BG):#x}]
     str  w0, [x28, #{B_BGC}]
     {ld('x19', 'd_pal')}
     mov  w20, #0
@@ -435,7 +456,7 @@ lbl_pal:
     ldrb w2, [x19, #2]
     bl   {SETCOLOR:#x}
     adrp x8, {VBASE:#x}
-    ldr  w0, [x8, #0xddc]
+    ldr  w0, [x8, #{lo(DV.VIDEO_FG):#x}]
     ldr  w9, [x28, #{B_BPP}]
     cmp  w9, #4
     b.ne lbl_pal2
@@ -643,7 +664,9 @@ fbl_tag:
     b    {G['text']:#x}
 """
 
-# ---------------- chunk C: fastboot LOG core
+# ---------------- chunk C: fastboot LOG core (cave1 tail) ----------------
+# fbl(retag w0, new tag w1, msg x2, msg colour w3); w0/w1 < 0 = skip. The framebuffer is the state:
+# slot i is used when the probe pixel inside its tag's '[' is not background (32 bpp only, else no log).
 LY = L.FB_LOG_Y0
 def make_c(G):
   return f"""
@@ -756,13 +779,13 @@ lbl_fbret:
 ks = keystone.Ks(keystone.KS_ARCH_ARM64, keystone.KS_MODE_LITTLE_ENDIAN)
 def asm(src, base):
     src = re.sub(r"\s*//.*", "", src)
-    if L.STORAGE:  # branches to labels of another chunk -> absolute addresses
+    if L.STORAGE:   # branches to labels of another chunk -> absolute addresses (storage builds split A into A + E)
         own = set(re.findall(r"^\s*(\w+):", src, re.M))
         src = re.sub(r"^(\s*(?:bl|b|b\.\w+|cbn?z\s+\w+,|tbn?z\s+\w+,\s*#\d+,)\s+)([a-z_]\w*)\s*$",
                      lambda m: m.group(1) + (m.group(2) if m.group(2) in own or m.group(2) not in G else hex(G[m.group(2)])),
                      src, flags=re.M)
     return bytes(ks.asm(src, base)[0] or b"")
-def labels(src, base):  # every instruction line is 4 bytes
+def labels(src, base):   # every instruction line is 4 bytes: label address = base + 4 * lines before it
     src = re.sub(r"\s*//.*", "", src)
     out, n = {}, 0
     for line in src.splitlines():
@@ -773,7 +796,7 @@ def labels(src, base):  # every instruction line is 4 bytes
         else: n += 1
     return out, 4*n
 
-# ---------------- chunk A: menu logic
+# ---------------- chunk A: menu logic (v6 region) ----------------
 def make_tt(G):
   return f"""
 // tstop: first key press stops the timer for good (the caller flushes)
@@ -812,7 +835,7 @@ tline:
 
 """
 
-def make_e(G):  # storage builds only: cave2 tail 0x2300..0x2400
+def make_e(G):   # storage builds only: cave2 tail 0x2300..0x2400 (font8)
   return make_tt(G) + f"""
 // k_store: "External storage" chosen: the SD code runs its screens (x0 = state block), then the menu comes back
 k_store:
@@ -1134,9 +1157,7 @@ lbl_rb:
     {ld('x9', 's_q')}
     cmp  x0, #0
     csel x0, x9, x0, eq
-    movz x9, #0x0608
-    movk x9, #0x4000, lsl #16
-    movk x9, #0x3, lsl #32
+    {mov64('x9', DV.CRASH_REASON_MASK)}
     cmp  w21, #64
     b.hs lbl_rset
     lsr  x9, x9, x21
@@ -1476,11 +1497,11 @@ lbl_wr:
     ret
 """
 CHUNKS = [("A", A, A_END, make_a), ("B", B, B_END, make_b), ("C", C, C_END, make_c)]
-E, E_END = 0x2300, 0x2400
+E, E_END = DV.MORPHEUS_E
 if L.STORAGE:
     assert L.FONT_KIND == 'lk8x16', "storage builds are font8 only"
     CHUNKS.append(("E", E, E_END, make_e))
-G = collections.defaultdict(int)  # pass 1: unknown targets = 0
+G = collections.defaultdict(int)          # pass 1: unknown targets = 0 (sizes do not depend on targets)
 for _ in range(2):
     new = {}
     for name, base, end, mk in CHUNKS:
@@ -1500,7 +1521,7 @@ for name, base, end, mk in CHUNKS:
 code_a, code_b, code_c = CODE["A"], CODE["B"], CODE["C"]
 P = {k: v for k, v in G.items() if B <= v < B_END and not k.startswith("lbl_")}
 
-# ---------------- patch
+# ---------------- patch ----------------
 src = open(SRC, 'rb').read()
 assert hashlib.sha256(src).hexdigest().startswith(SRC_SHA), "source is not v11-fetch"
 img = bytearray(src)
@@ -1508,7 +1529,7 @@ lk = lambda a: LK_OFF + a
 assert img[lk(HOOK):lk(HOOK)+4] == bytes(ks.asm(f"b {A:#x}", HOOK)[0]), "v6 hook missing"
 assert img[lk(FB_HOOK1):lk(FB_HOOK1)+4] == bytes(ks.asm(f"bl {FB_LOGO:#x}", FB_HOOK1)[0]), "fastboot logo call missing"
 assert img[lk(FB_HOOK2):lk(FB_HOOK2)+4] == bytes(ks.asm(f"bl {FB_START:#x}", FB_HOOK2)[0]), "fastboot init call missing"
-assert img[lk(0xc50):lk(A_END)] == bytes(A_END - 0xc50), "v6 region tail not empty"
+assert img[lk(DV.V6_END):lk(A_END)] == bytes(A_END - DV.V6_END), "v6 region tail not empty"
 assert img[lk(B):lk(B_END)] == bytes(B_END - B), "cave3 tail not empty"
 assert img[lk(C):lk(C_END)] == bytes(C_END - C), "cave1 tail not empty"
 for a, t in ((S_LK_UNKCMD, L.S_UNKCMD), (S_LK_NOREPLY, L.S_NOREPLY)):
@@ -1519,10 +1540,10 @@ for a, old, new in HOOKS:
     assert img[lk(a):lk(a)+4] == bytes(ks.asm(old, a)[0]), "hook site %#x is not `%s`" % (a, old)
 if L.FONT_KIND == 'lk8x16':
     assert any(img[lk(FONT):lk(FONT_END)]), "v6 font expected at %#x" % FONT
-    img[lk(FONT):lk(FONT_END)] = bytes(FONT_END - FONT)  # font8: lk's own font is used instead
+    img[lk(FONT):lk(FONT_END)] = bytes(FONT_END - FONT)      # font8: lk's own font is used instead
 for base, end, buf in REGIONS:
     assert img[lk(base):lk(end)] == bytes(end - base), "data cave %#x not empty" % base
-img[lk(A):lk(A_END)] = code_a + bytes(A_END - A - len(code_a))  # v6 menu code replaced
+img[lk(A):lk(A_END)] = code_a + bytes(A_END - A - len(code_a))     # v6 menu code replaced
 img[lk(B):lk(B)+len(code_b)] = code_b
 img[lk(C):lk(C)+len(code_c)] = code_c
 if L.STORAGE:
@@ -1543,11 +1564,7 @@ img[lk(FB_HOOK2):lk(FB_HOOK2)+4] = bytes(ks.asm(f"bl {G['fbs_h2']:#x}", FB_HOOK2
 for base, end, buf in REGIONS:
     img[lk(base):lk(base)+len(buf)] = buf
 
-LK_PAD = (LK_SIZE + 15)//16*16
-old_h = hashlib.sha256(src[LK_OFF:LK_OFF+LK_PAD]).digest()
-assert src.count(old_h) == 1 and 0xe10d0 < src.index(old_h) < 0xe1fd0
-pos = src.index(old_h)
-img[pos:pos+32] = hashlib.sha256(bytes(img[LK_OFF:LK_OFF+LK_PAD])).digest()
+DV.fix_cert2(src, img)
 open(DST, 'wb').write(img)
 print("Morpheus: A %d/%d B at %#x, B %d/%d B at %#x, C %d/%d B at %#x, data" % (
     len(code_a), A_END - A, A, len(code_b), B_END - B, B, len(code_c), C_END - C, C),

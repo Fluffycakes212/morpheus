@@ -55,7 +55,8 @@ Check the image against `SHA256SUMS` before flashing.
 ## Files in this repo
 | File | What |
 |---|---|
-| `source/` | Build scripts and C code (see `source/README.md`) |
+| `source/` | Build scripts, C code, tests, emulator, docs (see `source/README.md`) |
+| `LICENSE` | AGPL-3.0 |
 | `1_…png` to `6_…png` | The screens (1080x2460) |
 | `CHANGELOG.md` | Versions |
 | `SHA256SUMS` | Checksum of the v19 lk image |
@@ -66,7 +67,12 @@ Get Fenrir from its own channel, then:
 
     source/build.sh <fenrir lk image>
 
-The output matches the checksums in `SHA256SUMS`.
+The output matches the checksums in `SHA256SUMS`. Add `--test` to also run the unit tests and the screen emulator.
+
+## Porting to another phone
+All phone-specific addresses are in one folder, `source/build/devices/x6833b/`. To port Morpheus, make a folder for
+your phone and fill it in; the guide is [`source/docs/PORTING.md`](source/docs/PORTING.md). A wrong address means lk
+does not boot, so have a working BootROM rollback (mtkclient / antumbra) first.
 
 ## Install
     adb reboot bootloader
@@ -76,4 +82,12 @@ The output matches the checksums in `SHA256SUMS`.
 Keep a copy of your current lk first. Never flash a stock lk or a stock OTA over it.
 
 ## Credits
-Based on Fenrir: see the Fenrir post for the base and its sharing terms.
+- **Fenrir** ([vrtcode/fenrir](https://github.com/vrtcode/fenrir)): the patched lk Morpheus is built on. See the Fenrir
+  post for the base file and its sharing terms.
+- **Fenrir for the X6833B**: KazeTheLight, with yuutazen and mozzkaa (testing), on Telegram.
+- **font_10x18**: from AOSP `bootable/recovery` (Apache License 2.0).
+
+## License
+Morpheus (the build scripts, C code, tests and docs in this repo) is licensed under the
+[GNU Affero General Public License v3.0](LICENSE), the same license as Fenrir's source. The Fenrir lk itself and
+the vendor lk code it contains are not part of this repo and are not covered by this license.

@@ -1,4 +1,4 @@
-/* Entry of the storage code: fastboot `oem sd <command>` */
+/* Entry of the storage code: fastboot `oem sd <command>` (init/off are handled by the resident part). */
 #include "ovl.h"
 
 int streq(const char *a, const char *b)
@@ -17,7 +17,7 @@ int neq(const void *a, const void *b, u32 n)
 	return 0;
 }
 
-/* oem sd info: what the storage screen shows */
+/* oem sd info: what the storage screen shows (card on, read, off) */
 static int info(char *msg)
 {
 	u32 mb = 0, fr;
@@ -63,7 +63,7 @@ static void hex(char *out, const u8 *p, u32 n)
 	out[2*n] = 0;
 }
 
-/* SHA-256 self-test: "abc" and the 56-byte two-block vector */
+/* SHA-256 self-test: "abc" and the 56-byte two-block vector (FIPS 180-4 examples) */
 static int sha_selftest(char *msg)
 {
 	static const char v2[] = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
@@ -79,7 +79,8 @@ static int sha_selftest(char *msg)
 	return !streq(hx, "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1");
 }
 
-/* oem sd wtest: first SD write from lk */
+/* oem sd wtest: first SD write from lk. 8 sectors in the gap between the MBR and partition 1 (unused by FAT):
+ * save, write a pattern, read back + compare, write the saved bytes back, read back + compare. */
 static int wtest(char *msg)
 {
 	u32 mb, i, lba;
@@ -127,7 +128,7 @@ out:
 	return bad;
 }
 
-/* partition names "boot_a,dtbo_a" */
+/* partition names "boot_a,dtbo_a" (or "all") -> mask */
 static u32 names_mask(const char *a)
 {
 	u32 m = 0, i, n;
@@ -198,7 +199,7 @@ static u32 dec(const char **a)
 	return n;
 }
 
-/* oem sd list: every backup */
+/* oem sd list: every backup; oem sd list <n>: what backup n holds */
 static int fb_list(const char *a, char *msg)
 {
 	struct bk *b = malloc(sizeof(struct bk) * NPART);
@@ -265,7 +266,8 @@ static int fb_delete(const char *a, char *msg)
 	return 0;
 }
 
-/* oem sd restore [<n>:]<names> */
+/* oem sd restore [<n>:]<names> (default: the newest backup): the restore engine without the screens (writes phone partitions!). Same rules as the
+ * screens: super only with metadata + every vbmeta; radio partitions only from a backup of this phone. */
 static int fb_restore(const char *a, char *msg)
 {
 	struct bk *b = malloc(sizeof(struct bk) * NPART);
@@ -329,7 +331,7 @@ int ovl_main(const char *arg, char *msg, u8 *st)
 		return 0;
 	}
 #ifdef MORPHEUS_MENU
-	if (st && streq(arg, "probe")) {           /* from the menu */
+	if (st && streq(arg, "probe")) {           /* from the menu (x28 = st) */
 		storage_probe(st);
 		return 0;
 	}

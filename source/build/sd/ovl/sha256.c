@@ -1,4 +1,4 @@
-/* SHA-256 (FIPS 180-4), small and plain C */
+/* SHA-256 (FIPS 180-4), small and plain C: backup hashes + self-test. ~1 KB at -Os. */
 #include "ovl.h"
 
 static const u32 K[64] = {

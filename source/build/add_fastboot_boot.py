@@ -1,14 +1,33 @@
-# Adds `fastboot boot <boot.img>` to a Fenrir lk image
-import sys, hashlib, keystone
+# Adds `fastboot boot <boot.img>` to a Fenrir lk image (applied on top of the v6 boot menu image).
+#
+# How it works (lk-section offsets; code is PC-relative so file offset = address + 0x200):
+#  1. 0x58bc  `bl fastboot_register` (set_active)  -> bl fbb_reg: registers set_active, then "boot".
+#  2. fbb_cmd(arg, data, size): checks "ANDROID!" + header v3/v4, sets a pending flag in the
+#     download_max global [0x112078] (only read by `download:`; MAGIC > 64 MB so it still passes),
+#     then tail-calls the `continue` handler 0x5f50 (OKAY, leave fastboot, normal boot).
+#  3. 0x5c3c  `bl free` of the 64 MB download buffer -> bl fbb_free: keeps the buffer if pending.
+#  4. 0x4d118 `mov x0, x28` in load_vfy_boot (avb loaded-partition "boot" entry, just before the
+#     header parse 0x9a20 and the boot-image base setter 0xa440) -> bl fbb_load: if pending,
+#     x28 = download buffer and the AvbPartitionData entry {name,data,size,preloaded} is updated.
+#  5. 0x58e4 `bl app_load_modem(NULL, 0x63)` in fastboot setup (only used for getvar version-baseband)
+#     -> `mov w0,#1` (its error path). Stock lk bug: that load reserves md_mem_usage (512 MB), so any
+#     boot after fastboot (continue/boot) re-runs app_load_modem in io_task, mblock_alloc fails and lk
+#     panics ("mblock_alloc_range failed", HALT spinning) - seen in expdb 2026-12-10.
+#  Then cert2's sha256 of the lk body is recomputed (Fenrir keeps it consistent).
+import sys, os, hashlib, keystone
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import device as D
 SRC, DST = sys.argv[1], sys.argv[2]
-SRC_SHA = "51821894"  # v6-oldrecovery
-LK_OFF, LK_SIZE = 0x200, 0xe0ec8
-CODE = 0xD00; CODE_END = 0xFF0  # cave1 tail (v6 menu ends at 0xc50)
+SRC_SHA = D.IN_V8                    # v6-oldrecovery
+LK_OFF, LK_SIZE = D.LK_OFF, D.LK_SIZE
+CODE = D.FBB_CODE; CODE_END = D.V6_CAVE_END   # cave1 tail (after the v6 menu)
 
-REG = 0x4c90; FB_FAIL = 0x5004; CONTINUE = 0x5f50; FREE = 0x5e744; PRINTF = 0x5f9b4
-MODEM_SITE = 0x58e4; APP_LOAD_MODEM = 0x207fc
-REG_SITE = 0x58bc; FREE_SITE = 0x5c3c; LOAD_SITE = 0x4d118
-G = 0x112000  # fastboot globals page: +0x70 dl base, +0x78 dl max, +0xb0 dl size
+REG = D.FB_REGISTER; FB_FAIL = D.FB_FAIL; CONTINUE = D.FB_CONTINUE; FREE = D.FREE; PRINTF = D.PRINTF
+MODEM_SITE = D.HOOK_MODEM; APP_LOAD_MODEM = D.APP_LOAD_MODEM
+REG_SITE = D.HOOK_FB_REGISTER; FREE_SITE = D.HOOK_FB_FREE; LOAD_SITE = D.HOOK_AVB_LOAD
+G = D.pg(D.FB_DL_BASE)               # fastboot globals page: dl base, dl max, dl size
+DL_BASE, DL_MAX, DL_SIZE = D.lo(D.FB_DL_BASE), D.lo(D.FB_DL_MAX), D.lo(D.FB_DL_SIZE)
+assert D.pg(D.FB_DL_MAX) == G and D.pg(D.FB_DL_SIZE) == G
 MAGIC = 0x7B00B007
 
 asm = f"""
@@ -40,7 +59,7 @@ fbb_cmd:
     adrp x9, {G:#x}
     movz w11, #{MAGIC & 0xffff:#x}
     movk w11, #{MAGIC >> 16:#x}, lsl #16
-    str  w11, [x9, #0x78]
+    str  w11, [x9, #{DL_MAX:#x}]
     stp  x29, x30, [sp, #-16]!
     mov  x29, sp
     adr  x0, s_log
@@ -53,7 +72,7 @@ lbl_bad:
 
 fbb_free:
     adrp x9, {G:#x}
-    ldr  w10, [x9, #0x78]
+    ldr  w10, [x9, #{DL_MAX:#x}]
     movz w11, #{MAGIC & 0xffff:#x}
     movk w11, #{MAGIC >> 16:#x}, lsl #16
     cmp  w10, w11
@@ -62,14 +81,14 @@ fbb_free:
 
 fbb_load:
     adrp x9, {G:#x}
-    ldr  w10, [x9, #0x78]
+    ldr  w10, [x9, #{DL_MAX:#x}]
     movz w11, #{MAGIC & 0xffff:#x}
     movk w11, #{MAGIC >> 16:#x}, lsl #16
     cmp  w10, w11
     b.ne lbl_ld_out
-    str  wzr, [x9, #0x78]
-    ldr  x28, [x9, #0x70]
-    ldr  w10, [x9, #0xb0]
+    str  wzr, [x9, #{DL_MAX:#x}]
+    ldr  x28, [x9, #{DL_BASE:#x}]
+    ldr  w10, [x9, #{DL_SIZE:#x}]
     ldr  x11, [x23, #0x18]
     sub  w12, w25, #1
     add  x11, x11, x12, lsl #5
@@ -93,7 +112,7 @@ enc, _ = ks.asm(asm, CODE)
 code = bytes(enc)
 assert CODE + len(code) <= CODE_END, hex(len(code))
 # symbol addresses: re-assemble prefixes to find label offsets
-def label_addr(lbl):  # every arm64 instruction is 4 bytes
+def label_addr(lbl):   # every arm64 instruction is 4 bytes; labels sit before the strings
     pre = asm.split(f"\n{lbl}:")[0]
     return CODE + 4*sum(1 for l in pre.splitlines() if l.strip() and not l.strip().endswith(':'))
 A = {l: label_addr(l) for l in ("fbb_reg", "fbb_cmd", "fbb_free", "fbb_load")}
@@ -111,11 +130,7 @@ img[lk(FREE_SITE):lk(FREE_SITE)+4] = bytes(ks.asm(f"bl {A['fbb_free']:#x}", FREE
 img[lk(LOAD_SITE):lk(LOAD_SITE)+4] = bytes(ks.asm(f"bl {A['fbb_load']:#x}", LOAD_SITE)[0])
 img[lk(MODEM_SITE):lk(MODEM_SITE)+4] = bytes(ks.asm("mov w0, #1", MODEM_SITE)[0])
 
-LK_PAD = (LK_SIZE + 15)//16*16
-old_h = hashlib.sha256(src[LK_OFF:LK_OFF+LK_PAD]).digest()
-assert src.count(old_h) == 1 and 0xe10d0 < src.index(old_h) < 0xe1fd0
-pos = src.index(old_h)
-img[pos:pos+32] = hashlib.sha256(bytes(img[LK_OFF:LK_OFF+LK_PAD])).digest()
+D.fix_cert2(src, img)
 open(DST, 'wb').write(img)
 print("fastboot-boot code %d B at lk+%#x;" % (len(code), CODE), {k: hex(v) for k, v in A.items()})
 print("sha256", hashlib.sha256(img).hexdigest())

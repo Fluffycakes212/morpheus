@@ -1,4 +1,4 @@
-/* Morpheus storage code */
+/* Morpheus storage code (loaded from the lk partition tail, see build/sd/sd.c "storage code loader"). */
 #ifndef MORPHEUS_OVL_H
 #define MORPHEUS_OVL_H
 #include "../lk.h"
@@ -43,14 +43,14 @@ int dir_clear(struct vol *v, u32 dir);
 void fc_start(struct vol *v, struct fcur *fc, u32 first);
 u32 fc_next(struct fcur *fc, u32 max_bytes, u32 *lba);
 
-/* backup / restore */
+/* backup / restore (backup.c) */
 #define NPART 23
 #define G_BOOT 0
 #define G_SYS 1
 #define G_RADIO 2
 struct part { const char *name; u8 group; };
 extern const struct part parts[NPART];
-struct bk {                     /* one partition in a backup */
+struct bk {                     /* one partition in a backup (BACKUP.TXT) */
 	u64 size;
 	u8 sha[32];
 	u32 nfile;              /* pieces: MB<idx><piece>.BIN */
@@ -65,7 +65,7 @@ struct prog {                   /* progress callback: what the screen shows */
 	int logline;                    /* set when line is new */
 	u8 *st;
 };
-#define MAXSET 32                       /* backups listed */
+#define MAXSET 32                       /* backups listed (folders MORPHEUS/BACKUP01..99) */
 struct bset { u32 num, dir, nparts, ok; u64 bytes; int mine; };   /* ok = BACKUP.TXT readable */
 u64 part_size(const char *name);
 const char *backup_sets(struct bset *s, u32 *n, char *msg);        /* newest first */

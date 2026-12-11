@@ -1,5 +1,6 @@
 # build output
 source/out/
+source/test/out/
 __pycache__/
 *.pyc
 # the Fenrir base lk (not ours to share)

@@ -1,27 +1,32 @@
 #!/usr/bin/env python3
-# v17-font8: free code space for the SD backup work
-import sys, hashlib, struct
+# v17-font8: free code space for the SD backup work (docs/SD_BACKUP_CHECKLIST.md, step 0). No visible change.
+#  1. Six unused OEM fastboot commands are deprecated: their OEM-table handler pointers (0xc0740 table, runtime
+#     VAs) now point to a 12-byte stub that answers "FAIL command removed". The unlock commands (get_socid,
+#     get_key, set_enckey, tran_skip_confirm_key, tran_unlock, flashing *) are untouched.
+#  2. The code only those six commands used, and the TRAN Blowing eFuse routine (its only call, 0xd0b8, is a nop
+#     since v16) plus its private helpers, are zeroed (zero = udf #0, so a stray jump traps instead of running).
+# Safety: before zeroing, every branch / adr / adrp+add target in lk text and every 8-byte VA in the lk image is
+# checked: nothing outside the freed ranges (except the six table entries being replaced) may point into them.
+# Usage: add_freespace.py <v16-font8> <out>
+import sys, os, hashlib, struct
 from capstone import Cs, CS_ARCH_ARM64, CS_MODE_ARM
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import device as D
 SRC, DST = sys.argv[1], sys.argv[2]
-OK_SRC = {"edb7cdd7": "v16-font8", "55040578": "v16s-font8"}
-LK_OFF, LK_SIZE, TEXT = 0x200, 0xe0ec8, 0x8d000
-VA = 0xffff000050f00000
+OK_SRC = D.IN_FREESPACE
+LK_OFF, LK_SIZE, TEXT = D.LK_OFF, D.LK_SIZE, D.TEXT_END
+VA = D.VA
 lk = lambda a: LK_OFF + a
 
-OEM_TABLE = 0xc0740  # {u64 flags, u64 name VA, u64 handler VA}, stride 0x18, 13 entries
+OEM_TABLE = D.OEM_TABLE                     # {u64 flags, u64 name VA, u64 handler VA}, stride 0x18, 13 entries
 DEPRECATE = ["oem p2u", "oem dump_pllk_log", "oem printk-ratelimit", "oem usb2jtag", "oem off-mode-charge", "oem cdms"]
 KEEP = ["oem get_socid", "flashing unlock", "flashing lock", "flashing get_unlock_ability", "oem set_enckey",
         "oem get_key", "oem tran_skip_confirm_key"]
-# Ranges freed (lk offsets, end exclusive). Not 0x65938
-FREE = [
-    (0x5f70, 0x6298, "oem p2u, dump_pllk_log, printk-ratelimit, usb2jtag, off-mode-charge handlers"),
-    (0x4ccdc, 0x4cd04, "oem cdms handler"),
-    (0x639b8, 0x63aac, "helper of the deprecated handlers"),
-    (0x668b8, 0x669e0, "helpers of the deprecated handlers"),
-    (0x311a8, 0x31280, "TRAN Blowing eFuse routine (call removed in v16)"),
-    (0x3b430, 0x3b43c, "eFuse blow helper (only caller 0x311a8)"),
-]
-STUB = 0x5f70  # the stub lives at the start of the first freed range
+# Ranges freed (lk offsets, end exclusive). Not 0x65938: the eFuse routine shares it with vbat 0x16cc0,
+# which Morpheus uses (battery chip). Found with a reachability scan (functions whose only callers are the
+# six handlers / the eFuse routine) and checked below.
+FREE = D.FREESPACE                      # (start, end exclusive, what) - see the device file
+STUB = D.FREESPACE_STUB                           # the stub lives at the start of the first freed range
 STUB_MSG = b"command removed\0"
 
 src = open(SRC, 'rb').read()
@@ -33,16 +38,16 @@ L = src[LK_OFF:LK_OFF + LK_SIZE]
 def cstr(a):
     return L[a:L.index(b'\0', a)].decode()
 
-# --- the OEM table
+# --- the OEM table ---
 entries = {}
-for k in range(13):
+for k in range(D.OEM_ENTRIES):
     flags, name, handler = struct.unpack_from('<QQQ', L, OEM_TABLE + 0x18*k)
     entries[cstr(name - VA)] = (OEM_TABLE + 0x18*k + 0x10, handler - VA)
 for n in DEPRECATE + KEEP:
     assert n in entries, n
 cut_slots = {entries[n][0] for n in DEPRECATE}
 
-# --- reference check
+# --- reference check ---
 inside = lambda a: any(s <= a < e for s, e, _ in FREE)
 md = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
 ins, off = [], 0
@@ -76,27 +81,23 @@ for s, e, what in FREE:
     assert p is None or inside(s - 4) or p.mnemonic in ('ret', 'b', 'br') or p.bytes == b'\0'*4, \
         "live code falls through into %#x (%s): %s %s" % (s, what, p.mnemonic, p.op_str)
 
-# --- patch
+# --- patch ---
 for s, e, _ in FREE:
     img[lk(s):lk(e)] = bytes(e - s)
-# stub: adr x0, msg
+# stub: adr x0, msg ; b fail(0x5004) ; msg
 def b_to(src_a, dst):
     return (0x14000000 | (((dst - src_a) >> 2) & 0x3ffffff)).to_bytes(4, 'little')
 def adr_x0(src_a, dst):
     d = dst - src_a
     return (0x10000000 | ((d & 3) << 29) | (((d >> 2) & 0x7ffff) << 5)).to_bytes(4, 'little')
-stub = adr_x0(STUB, STUB + 8) + b_to(STUB + 4, 0x5004) + STUB_MSG
+stub = adr_x0(STUB, STUB + 8) + b_to(STUB + 4, D.FB_FAIL) + STUB_MSG
 img[lk(STUB):lk(STUB) + len(stub)] = stub
 for slot in sorted(cut_slots):
     struct.pack_into('<Q', img, lk(slot), VA + STUB)
 STUB_END = (STUB + len(stub) + 15) // 16 * 16
 
-# --- cert2
-LK_PAD = (LK_SIZE + 15)//16*16
-old_h = hashlib.sha256(src[LK_OFF:LK_OFF+LK_PAD]).digest()
-assert src.count(old_h) == 1 and 0xe10d0 < src.index(old_h) < 0xe1fd0
-pos = src.index(old_h)
-img[pos:pos+32] = hashlib.sha256(bytes(img[LK_OFF:LK_OFF+LK_PAD])).digest()
+# --- cert2 ---
+pos = D.fix_cert2(src, img)
 diff = [i for i in range(len(src)) if src[i] != img[i]]
 assert all(any(lk(s) <= i < lk(e) for s, e, _ in FREE) or pos <= i < pos+32 or
            any(lk(c) <= i < lk(c)+8 for c in cut_slots) for i in diff)

@@ -1,39 +1,44 @@
-# Builds patched Fenrir lk with an on-screen boot menu
-import sys, keystone, hashlib
+# Builds patched Fenrir lk with an on-screen boot menu (Vol Down held at power-on).
+import sys, os, keystone, hashlib
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import device as D
+from device import mov64
 SRC, DST = sys.argv[1], sys.argv[2]
-LK_OFF = 0x200  # lk section data starts after 512-byte MTK header
-CAVE = 0x400  # lk-section offset of cave
-CAVE_END = 0xFF0
+LK_OFF = D.LK_OFF        # lk section data starts after 512-byte MTK header
+CAVE = D.V6_CAVE         # lk-section offset of cave (zero padding before vectors @0x1000)
+CAVE_END = D.V6_CAVE_END
 
-DETECT_KEY=0x1cb30; UDELAY=0x5e168; WDT_KICK=0x39bd0
-V_INIT=0x3983c; V_CLEAN=0x397f0; V_ROWS=0x397e4; V_CURSOR=0x39690; V_PRINTF=0x395cc
-RET_NORMAL=0xA6DC  # continue original flow
-RET_SETMODE=0xA60C  # strb w8,[x20,#0x1f0]
-# no idle timeout: menu waits for a choice
+DETECT_KEY=D.DETECT_KEY; UDELAY=D.UDELAY; WDT_KICK=D.WDT_KICK
+V_INIT=D.V_INIT; V_CLEAN=D.V_CLEAN; V_ROWS=D.V_ROWS; V_CURSOR=D.V_CURSOR; V_PRINTF=D.V_PRINTF
+RET_NORMAL=D.RET_NORMAL  # continue original flow (no key)
+RET_SETMODE=D.RET_SETMODE  # strb w8,[x20,#0x1f0] ; then log + return
+# no idle timeout: menu waits for a choice (POWER on the default = Normal)
 
-BOOT_REASON=0x3470  # lk: preloader boot reason
-CHG_CHECK=0x17728  # lk: non-zero -> charger-boot logic applies
-NORMAL_BR_TABLE=0xc1380  # lk: 10 boot reasons that boot normally
-HOOK = 0xA6C8  # "mov w0,#1" (factory-key check) in boot_mode_check
-GET_SUFFIX=0x16f90  # lk: "_a"/"_b"
-GET_VBAT=0x16cc0  # lk: battery mV, <0 on error
-WDT_STATUS=0x12c68  # lk: bool(u32 *rc_wdt_status)
-EXP_TYPE=0x12c98  # lk: bool(u32 *rc_exp_type)
-EXP_TBL=0xc13a8; HW_TBL=0xc14b0; BR_TBL=0xc15e4  # lk bootreason name tables
-SNPRINTF=0x5ed00; STRLEN=0x60728
-SETCOLOR=0x3970c  # lk: video_set_color(r,g,b) -> native pixel in [0x1bfddc]
-DISP_UPDATE=0x46fbc  # lk: mt_disp_update(x,y,w,h)
-HALT=0x183d4  # lk: platform_halt(action, reason)
-FONT=0x1880  # old AOSP recovery font_10x18
+BOOT_REASON=D.BOOT_REASON   # lk: preloader boot reason
+CHG_CHECK=D.CHG_CHECK       # lk: non-zero -> charger-boot logic applies
+NORMAL_BR_TABLE=D.NORMAL_BR_TABLE  # lk: 10 boot reasons that boot normally (others -> charging mode)
+HOOK = D.HOOK_MENU          # "mov w0,#1" (factory-key check) in boot_mode_check: menu on every normal boot
+GET_SUFFIX=D.GET_SUFFIX     # lk: "_a"/"_b" (or "")
+GET_VBAT=D.GET_VBAT         # lk: battery mV, <0 on error
+WDT_STATUS=D.WDT_STATUS     # lk: bool(u32 *rc_wdt_status)
+EXP_TYPE=D.EXP_TYPE         # lk: bool(u32 *rc_exp_type)
+EXP_TBL=D.EXP_TBL; HW_TBL=D.HW_TBL; BR_TBL=D.BR_TBL   # lk bootreason name tables (stride 0x2c: u32 key, name)
+SNPRINTF=D.SNPRINTF; STRLEN=D.STRLEN
+SETCOLOR=D.SETCOLOR         # lk: video_set_color(r,g,b) -> native pixel in VIDEO_FG
+DISP_UPDATE=D.DISP_UPDATE   # lk: mt_disp_update(x,y,w,h)
+HALT=D.HALT                 # lk: platform_halt(action, reason): (1,7) reboot, (2,0) power off
+FONT=D.FONT10               # old AOSP recovery font_10x18 (96 glyphs x 23 B bit-packed)
 FONT_END=FONT+96*23
-SC=2  # pixel scale -> 20x36 per character
-VBASE=0x1bf000  # lk video globals page: +0xdd0 ctx, +0xdf8 fb, +0xddc fg, +0xde4 fg^bg
-DISABLED=0x38  # items 3,4,5 greyed out
+SC=2                     # pixel scale -> 20x36 per character
+VBASE=D.pg(D.VIDEO_CTX)  # lk video globals page: ctx, fb, fg, fg^bg
+assert all(D.pg(a) == VBASE for a in (D.VIDEO_FB, D.VIDEO_FG, D.VIDEO_BG))
+DISABLED=0x38            # items 3,4,5 greyed out ("SOON")
 
 def pg(a): return a & ~0xfff
 def lo(a): return a & 0xfff
 
-# gfx block at x28: +0 fb, +8 W, +12 H, +16 Bpp, +20 stride
+# gfx block at x28: +0 fb, +8 W, +12 H, +16 Bpp, +20 stride, +24 palette[10],
+# +64 crash flag, +68 info buf[72], +144 reason ptr, +152 exp, +156 status, +160/+164 saved colours, +168 y end
 P_BG, P_AMBER, P_INFO, P_WARN, P_ITEM, P_BAR, P_WHITE, P_DIM, P_GREY, P_RULE = [24 + 4*i for i in range(10)]
 
 asm = f"""
@@ -66,9 +71,9 @@ lbl_br:
 show:
     bl   {V_INIT:#x}
     adrp x8, {VBASE:#x}
-    ldr  x9, [x8, #0xdd0]
+    ldr  x9, [x8, #{lo(D.VIDEO_CTX):#x}]
     cbz  x9, no_disp
-    ldr  x10, [x8, #0xdf8]
+    ldr  x10, [x8, #{lo(D.VIDEO_FB):#x}]
     cbz  x10, no_disp
     str  x10, [x28]
     ldp  w11, w12, [x9, #0x14]
@@ -77,9 +82,9 @@ show:
     str  w13, [x28, #16]
     mul  w14, w11, w13
     str  w14, [x28, #20]
-    ldr  w0, [x8, #0xddc]
+    ldr  w0, [x8, #{lo(D.VIDEO_FG):#x}]
     str  w0, [x28, #160]
-    ldr  w0, [x8, #0xde4]
+    ldr  w0, [x8, #{lo(D.VIDEO_BG):#x}]
     str  w0, [x28, #164]
     // palette -> native pixel values (lk converts; force opaque alpha on 32-bit)
     adr  x19, s_pal
@@ -90,7 +95,7 @@ lbl_pal:
     ldrb w2, [x19, #2]
     bl   {SETCOLOR:#x}
     adrp x8, {VBASE:#x}
-    ldr  w0, [x8, #0xddc]
+    ldr  w0, [x8, #{lo(D.VIDEO_FG):#x}]
     ldr  w9, [x28, #16]
     cmp  w9, #4
     b.ne lbl_pal2
@@ -160,9 +165,9 @@ k_ok:
     bl   flush
     adrp x8, {VBASE:#x}
     ldr  w0, [x28, #160]
-    str  w0, [x8, #0xddc]
+    str  w0, [x8, #{lo(D.VIDEO_FG):#x}]
     ldr  w0, [x28, #164]
-    str  w0, [x8, #0xde4]
+    str  w0, [x8, #{lo(D.VIDEO_BG):#x}]
     cmp  w21, #6
     b.eq do_reboot
     cmp  w21, #7
@@ -259,9 +264,7 @@ lbl_rb:
     adr  x9, s_q
     cmp  x0, #0
     csel x0, x9, x0, eq
-    movz x9, #0x0608
-    movk x9, #0x4000, lsl #16
-    movk x9, #0x3, lsl #32       // crash-like: 3 wdt, 9 wdt_sw, 10 wdt_hw, 0x1e ocp, 0x20 power_loss, 0x21 RebootException
+    {mov64('x9', D.CRASH_REASON_MASK)}       // crash-like: 3 wdt, 9 wdt_sw, 10 wdt_hw, 0x1e ocp, 0x20 power_loss, 0x21 RebootException
     cmp  w21, #64
     b.hs lbl_rset
     lsr  x9, x9, x21
@@ -593,16 +596,16 @@ strings = [
  ("s_soon",  b"SOON"),
  ("s_help",  b"VOL up/down: move    POWER: select"),
  ("s_go",    b"> "),
- ("s_pal",   bytes([0x00,0x00,0x00,  # BG black
-                    0xff,0xff,0x00,  # title old recovery yellow
-                    0xff,0xff,0x00,  # info yellow
-                    0xff,0x40,0x40,  # warn red (crash reason)
-                    0x40,0x60,0xff,  # items old recovery blue
-                    0x40,0x60,0xff,  # bar/rules blue
-                    0xff,0xff,0xff,  # selected text white
-                    0xff,0xff,0x00,  # help yellow
-                    0x50,0x50,0x50,  # greyed dark grey
-                    0x40,0x60,0xff])),  # separators blue
+ ("s_pal",   bytes([0x00,0x00,0x00,   # BG      black
+                    0xff,0xff,0x00,   # title   old recovery yellow (255,255,0)
+                    0xff,0xff,0x00,   # info    yellow
+                    0xff,0x40,0x40,   # warn    red (crash reason)
+                    0x40,0x60,0xff,   # items   old recovery blue (64,96,255)
+                    0x40,0x60,0xff,   # bar/rules blue
+                    0xff,0xff,0xff,   # selected text white
+                    0xff,0xff,0x00,   # help    yellow
+                    0x50,0x50,0x50,   # greyed  dark grey
+                    0x40,0x60,0xff])),# separators blue
 ]
 # two-pass: assemble with string labels appended as .byte data
 def build():
@@ -619,15 +622,15 @@ code = build()
 assert CAVE + len(code) <= CAVE_END, hex(len(code))
 
 img = bytearray(open(SRC, 'rb').read())
-assert hashlib.sha256(img).hexdigest().startswith("b36e49a8"), "unexpected source image"
+assert hashlib.sha256(img).hexdigest().startswith(D.IN_V6), "unexpected source image"
 assert img[LK_OFF+CAVE:LK_OFF+CAVE_END] == bytes(CAVE_END-CAVE), "cave not empty"
-# verify hook site is what we expect
+# verify hook site is what we expect: "mov w0,#1" at 0xa6c8 followed by "bl detect_key"
 ks = keystone.Ks(keystone.KS_ARCH_ARM64, keystone.KS_MODE_LITTLE_ENDIAN)
 exp = bytes(ks.asm("mov w0, #1", HOOK)[0])
 assert img[LK_OFF+HOOK+4:LK_OFF+HOOK+8] == bytes(ks.asm(f"bl {DETECT_KEY:#x}", HOOK+4)[0]), "hook+4 mismatch"
 assert img[LK_OFF+HOOK:LK_OFF+HOOK+4] == exp, "hook site mismatch"
 img[LK_OFF+CAVE:LK_OFF+CAVE+len(code)] = code
-# old AOSP recovery font
+# old AOSP recovery font (bootable/recovery kitkat minui/font_10x18.h), decoded and bit-packed: 18 rows x 10 bits per glyph
 import re as _re, os as _os
 _t = open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'fonts', 'font_10x18.h')).read()
 _px = []
@@ -639,18 +642,18 @@ blob = bytearray()
 for g in range(96):
     bits = [_px[r*960 + g*10 + c] for r in range(18) for c in range(10)] + [0]*4
     blob += bytes(int(''.join(map(str, bits[i:i+8])), 2) for i in range(0, 184, 8))
-assert len(blob) == FONT_END - FONT and FONT_END <= 0x2400
+assert len(blob) == FONT_END - FONT and FONT_END <= D.CAVE2_END
 assert img[LK_OFF+FONT:LK_OFF+FONT_END] == bytes(len(blob)), "font cave not empty"
 img[LK_OFF+FONT:LK_OFF+FONT_END] = blob
 img[LK_OFF+HOOK:LK_OFF+HOOK+4] = bytes(ks.asm(f"b {CAVE:#x}", HOOK)[0])
-# Fenrir keeps cert2 consistent: it stores sha256(lk body padded to 16 B)
-LK_SIZE = 0xe0ec8
+# Fenrir keeps cert2 consistent: it stores sha256(lk body padded to 16 B). Recompute it.
+LK_SIZE = D.LK_SIZE
 LK_PAD = (LK_SIZE + 15)//16*16
 src = open(SRC, 'rb').read()
 old_h = hashlib.sha256(src[LK_OFF:LK_OFF+LK_PAD]).digest()
 assert src.count(old_h) == 1, "cert2 lk hash not found exactly once"
 pos = src.index(old_h)
-assert 0xe10d0 < pos < 0xe1fd0, hex(pos)  # inside lk's cert1/cert2 area
+assert D.CERT2_MIN < pos < D.CERT2_MAX, hex(pos)   # inside lk's cert1/cert2 area
 new_h = hashlib.sha256(bytes(img[LK_OFF:LK_OFF+LK_PAD])).digest()
 img[pos:pos+32] = new_h
 print("cert2 lk hash @%#x: %s -> %s" % (pos, old_h.hex()[:16], new_h.hex()[:16]))

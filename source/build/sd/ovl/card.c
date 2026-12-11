@@ -1,7 +1,8 @@
-/* SD card facts for the screens: CID product name */
+/* SD card facts for the screens: CID product name (CMD10), FAT32 volume + free space. */
 #include "ovl.h"
 
-/* lk's mmc command: struct as stage 2 builds it */
+/* lk's mmc command: struct as stage 2 builds it (0x26938, 0x26b5c); type = index into lk's reply table 0x9e90c
+ * (0 none, 2 R2, 8 R1b) */
 struct mcmd { u32 op, arg, type, resp[4], tmo, retry; };
 static int cmd(u32 op, u32 arg, u32 type, u32 *resp)
 {
@@ -15,7 +16,7 @@ static int cmd(u32 op, u32 arg, u32 type, u32 *resp)
 	return r;
 }
 
-/* CID product name */
+/* CID product name (5 chars) into name[6]: deselect (CMD7 0), CMD10, select again. 0 ok. */
 int card_name(char *name)
 {
 	u32 rca = *(u32 *)(emmc_card + 0x1c) << 16, r[4];
@@ -38,7 +39,7 @@ int card_name(char *name)
 static u32 le32(const u8 *p) { return p[0] | p[1] << 8 | p[2] << 16 | (u32)p[3] << 24; }
 static u32 le16(const u8 *p) { return p[0] | p[1] << 8; }
 
-/* FAT32 volume of partition 1 */
+/* FAT32 volume of partition 1 (or a whole-card FAT32). 0 ok, else a reason. */
 const char *fat_open(struct fat *f, void *dev, u8 *sec)
 {
 	u32 lba = 0;
@@ -68,7 +69,7 @@ const char *fat_open(struct fat *f, void *dev, u8 *sec)
 	return 0;
 }
 
-/* free clusters: FSInfo hint if valid, else count the FAT */
+/* free clusters: FSInfo hint if valid, else count the FAT (~4 MB for 32 GB, under a second) */
 u32 fat_free(struct fat *f, void *dev, u8 *buf, u32 bufsz)
 {
 	if (bio_read(dev, buf, (u64)f->fsinfo * 512, 512) == 512 && le32(buf) == 0x41615252 &&

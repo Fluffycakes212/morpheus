@@ -1,4 +1,8 @@
-/* Morpheus storage-code loader */
+/* Morpheus storage-code loader (v18+): the resident part, placed into lk's free pieces. It loads the storage code
+ * (SD card layer, FAT, backup / restore, screens: build/sd/ovl/) from the empty tail of this slot's lk partition and
+ * runs it (lk text is full; docs/LK_INTERNALS.md "Storage code"). Fastboot: `fastboot oem sd <command>` (`oem sd
+ * help`); boot manager: menu_probe / menu_open. No .data/.bss: lk gives us no RAM of our own.
+ */
 #include "lk.h"
 
 #define IO(a) (*(volatile u32 *)(0xffff000000000000UL | (u32)(a)))
@@ -11,16 +15,20 @@ static int neq(const void *a, const void *b, u32 n)      /* != 0 if the n bytes 
 	return 0;
 }
 
-/* ---- storage code loader ---- The image file carries the storage code */
-#define OVL_OFF  0x300000u
-#define OVL_VA   0xffff00004e000000UL
-#define OVL_MAX  0x40000u
+/* ---- storage code loader ----
+ * The image file carries the storage code at OVL_OFF of the lk partition (after the lk container, which ends at
+ * 0x299170 of 4 MiB; flashing the file writes it). Header (64 B): "MORPHOVL", size, entry offset, link VA, FNV-1a
+ * of the code, and the resident addresses it was linked against (must equal ours). The code is read into a heap
+ * buffer (4 KB aligned), mapped read-only + executable at OVL_VA (lk's vmm_alloc_physical; WXN forbids running it
+ * from the RW heap mapping) and kept mapped until the next reboot. A second call finds the VA taken (-5) and
+ * reuses the mapping after comparing its header with the partition's. */
+/* OVL_OFF, OVL_VA, OVL_MAX: -D flags from the device file (add_sdcard.py) */
 struct ovl_hdr {
 	char magic[8];
 	u32 size, entry;
 	u64 va;
 	u32 sum, pad;
-	u64 link[4];                            /* resident ovl_load, cmd_sd as linked */
+	u64 link[4];                            /* resident ovl_load, cmd_sd as linked (same build), 0, 0 */
 };
 
 typedef int (*ovl_fn)(const char *arg, char *msg, u8 *st);
@@ -68,7 +76,8 @@ const char *ovl_load(ovl_fn *fn)
 	p = OVL_VA;
 	r = vmm_alloc_physical(kernel_aspace, "morpheus", n, (void **)&p, 12, (u64)buf - 0xffff000000000000UL, 1, 8);
 	if (r) {
-		/* -5 = the VA is taken: by an earlier load in this boot */
+		/* -5 = the VA is taken: by an earlier load in this boot (nothing else maps there); reuse it if it holds
+		 * the same code, else the lk partition was flashed since: a reboot loads the new code */
 		free(raw);
 		if (r != -5)
 			return "could not map the storage code";
@@ -80,7 +89,7 @@ const char *ovl_load(ovl_fn *fn)
 	return 0;
 }
 
-/* fastboot oem sd <command>: all in the storage code */
+/* fastboot oem sd <command>: all in the storage code (`oem sd help`) */
 void cmd_sd(const char *arg, void *data, unsigned sz)
 {
 	char msg[96];
@@ -98,14 +107,16 @@ void cmd_sd(const char *arg, void *data, unsigned sz)
 }
 
 #ifdef MORPHEUS_MENU
-#define GPIO 0x10005000u
-/* card present? */
+#include "board.h"
+/* card present? (board.h: SD_CD_REG / SD_CD_BIT) */
 static int card_in(void)
 {
-	return !!(IO(GPIO + 0x200) & (1u << 7));
+	return !!(IO(SD_CD_REG) & (1u << SD_CD_BIT));
 }
 
-/* Boot manager hooks */
+/* Boot manager hooks (storage builds: build_morpheus MORPHEUS_STORAGE=1 leaves a `nop` at each site, the builder turns
+ * them into calls). st = the menu's state block (x28); the storage code draws with the menu's primitives.
+ * probe: at menu start, sets the "External storage" description + greyed bit; open: the item was chosen. */
 void menu_probe(u8 *st)
 {
 	char msg[96];

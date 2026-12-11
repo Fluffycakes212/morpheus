@@ -1,4 +1,6 @@
-/* FAT32 on the SD card: just enough to keep Morpheus backups as normal */
+/* FAT32 on the SD card: just enough to keep Morpheus backups as normal files in a folder MORPHEUS/ (readable on a PC
+ * or by Android): find / make the folder, create files with long names, allocate cluster chains, read / write file
+ * data in runs of consecutive clusters, delete files. One FAT sector is cached; both FAT copies are written. */
 #include "ovl.h"
 
 static u32 le32(const u8 *p) { return p[0] | p[1] << 8 | p[2] << 16 | (u32)p[3] << 24; }
@@ -17,7 +19,7 @@ int v_wr(struct vol *v, u32 lba, const void *buf, u32 nsec)
 
 u32 clus_lba(struct vol *v, u32 c) { return v->f.data + (c - 2) * v->f.spc; }
 
-/* ---- FAT entries */
+/* ---- FAT entries (one cached sector) ---- */
 int fat_flush(struct vol *v)
 {
 	u32 i;
@@ -64,7 +66,7 @@ int fat_set(struct vol *v, u32 c, u32 val)
 #define EOC 0x0fffffff
 static int is_eoc(u32 x) { return x >= 0x0ffffff8 || x < 2; }
 
-/* n clusters, chained, first in *first */
+/* n clusters, chained, first in *first. Scans from the last allocation (the card is filled from the front). */
 int fat_alloc(struct vol *v, u32 n, u32 *first)
 {
 	u32 c = v->next, prev = 0, got = 0, seen = 0;
@@ -110,7 +112,7 @@ int fat_free_chain(struct vol *v, u32 c)
 	return fat_flush(v);
 }
 
-/* consecutive clusters from c: returns the run length */
+/* consecutive clusters from c: returns the run length, *after = the cluster after the run (or EOC) */
 u32 fat_run(struct vol *v, u32 c, u32 max, u32 *after)
 {
 	u32 n = 1, x;
@@ -120,7 +122,7 @@ u32 fat_run(struct vol *v, u32 c, u32 max, u32 *after)
 	return n;
 }
 
-/* ---- volume */
+/* ---- volume ---- */
 const char *vol_open(struct vol *v, u8 *sec)
 {
 	const char *e;
@@ -138,7 +140,7 @@ const char *vol_open(struct vol *v, u8 *sec)
 		bio_close(v->dev);
 		return "out of memory";
 	}
-	v->cb = v->fs + 512;                    /* one directory cluster */
+	v->cb = v->fs + 512;                    /* one directory cluster (up to 64 sectors = 32 KB) */
 	v->fsec = 0xffffffffu;
 	v->next = 2;
 	v->cbc = 0;
@@ -155,7 +157,7 @@ void vol_close(struct vol *v)
 	if (!v->dev)
 		return;
 	fat_flush(v);
-	/* FSInfo: free count / next free unknown */
+	/* FSInfo: free count / next free unknown (Android and PCs recount) */
 	s = v->cb;
 	if (!v_rd(v, v->f.fsinfo, s, 1) && le32(s) == 0x41615252 && le32(s + 0x1e4) == 0x61417272) {
 		st32(s + 0x1e8, 0xffffffffu);
@@ -167,7 +169,7 @@ void vol_close(struct vol *v)
 	v->dev = 0;
 }
 
-/* ---- directories */
+/* ---- directories (one cluster in v->cb at a time) ---- */
 static int dc_load(struct vol *v, u32 c)
 {
 	if (v->cbc == c)
@@ -183,7 +185,7 @@ static int dc_save(struct vol *v)
 	return v_wr(v, clus_lba(v, v->cbc), v->cb, v->f.spc);
 }
 
-/* 8.3 name ("MORPHEUS ", "MB000001BIN") in directory dir -> entry */
+/* 8.3 name ("MORPHEUS   ", "MB000001BIN") in directory dir -> entry (copied to *e), 0 found */
 int dir_find(struct vol *v, u32 dir, const char *n83, struct dent *e)
 {
 	u32 c = dir, i, per = v->f.spc * 16;
@@ -219,7 +221,7 @@ static u8 lfn_sum(const char *n83)
 	return s;
 }
 
-/* add entry n83 */
+/* add entry n83 (+ long name `lfn` when given) to dir; size/clus/attr as given. Extends the folder when full. */
 int dir_add(struct vol *v, u32 dir, const char *n83, const char *lfn, u32 clus, u32 size, u8 attr)
 {
 	u32 c = dir, last = dir, i, run = 0, per = v->f.spc * 16, need, nl = 0, k, j, ch;
@@ -253,7 +255,7 @@ int dir_add(struct vol *v, u32 dir, const char *n83, const char *lfn, u32 clus, 
 		last = c;
 		c = fat_get(v, c);
 		if (is_eoc(c)) {                /* growing: a 0x00 entry ends the directory, so the unused */
-			int ch = 0;             /* tail of this last cluster becomes "deleted" */
+			int ch = 0;             /* tail of this last cluster becomes "deleted" (0xe5) */
 			for (i = 0; i < per; i++)
 				if (v->cb[32 * i] == 0) {
 					v->cb[32 * i] = 0xe5;
@@ -284,7 +286,7 @@ found:
 	memcpy(d, n83, 11);
 	d[11] = attr;
 	st16(d + 14, 0);                        /* time 00:00 */
-	st16(d + 16, (46u << 9) | (12 << 5) | 11);   /* date 2026-12-11 */
+	st16(d + 16, (46u << 9) | (12 << 5) | 11);   /* date 2026-12-11 (no clock in lk: build date) */
 	st16(d + 18, (46u << 9) | (12 << 5) | 11);
 	st16(d + 24, (46u << 9) | (12 << 5) | 11);
 	st16(d + 20, clus >> 16);
@@ -293,7 +295,7 @@ found:
 	return dc_save(v);
 }
 
-/* a new empty folder cluster */
+/* a new empty folder cluster ("." and ".."), not yet linked anywhere. *dir = its cluster */
 int dir_new(struct vol *v, u32 parent, u32 *dir)
 {
 	u32 nc;
@@ -322,7 +324,7 @@ int dir_mkdir(struct vol *v, u32 parent, const char *n83, const char *lfn, u32 *
 	return dir_add(v, parent, n83, lfn, *dir, 0, 0x10);
 }
 
-/* folder MORPHEUS in the root: found or made */
+/* folder MORPHEUS in the root: found or made. *dir = its first cluster */
 int dir_morpheus(struct vol *v, u32 *dir, int make)
 {
 	struct dent e;
@@ -335,7 +337,7 @@ int dir_morpheus(struct vol *v, u32 *dir, int make)
 	return dir_mkdir(v, v->f.root, "MORPHEUS   ", "MORPHEUS", dir);
 }
 
-/* subfolders of dir */
+/* subfolders of dir (not "." / ".."): 8.3 names + first clusters; returns how many (up to max) */
 u32 dir_subdirs(struct vol *v, u32 dir, char (*n83)[11], u32 *clus, u32 max)
 {
 	u32 c = dir, i, per = v->f.spc * 16, n = 0;
@@ -380,7 +382,7 @@ int dir_setclus(struct vol *v, u32 dc, u32 idx, u32 clus)
 	return dc_save(v);
 }
 
-/* delete every file in dir */
+/* delete every file in dir (not ".", ".."), long-name entries included; frees their clusters */
 int dir_clear(struct vol *v, u32 dir)
 {
 	u32 c = dir, i, per = v->f.spc * 16, cl;
@@ -419,7 +421,7 @@ void fc_start(struct vol *v, struct fcur *fc, u32 first)
 	fc->v = v;
 }
 
-/* next run: up to max_bytes */
+/* next run: up to max_bytes (whole clusters) at *lba; returns bytes (0 = end of chain) */
 u32 fc_next(struct fcur *fc, u32 max_bytes, u32 *lba)
 {
 	struct vol *v = fc->v;

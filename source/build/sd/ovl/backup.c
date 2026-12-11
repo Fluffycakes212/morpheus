@@ -1,4 +1,10 @@
-/* Backup / restore of phone partitions to files on the SD card */
+/* Backup / restore of phone partitions to files on the SD card: one folder per backup, MORPHEUS/BACKUP01..99
+ * (a card from before, with the files right in MORPHEUS/, becomes MORPHEUS/BACKUP01 on the first write).
+ * Backup: per partition, read -> SHA-256 -> file (split in 2 GiB pieces: FAT32 files stay under 4 GiB), then read the
+ * pieces back from the card and compare the hash; the list BACKUP.TXT (sizes, hashes, phone serial) is written last,
+ * so a backup without it is incomplete. Restore: 1. check every chosen piece against its hash and the partition size,
+ * 2. write, 3. read the partition back and compare. Rules (which partitions, super + metadata + vbmeta, radio only on
+ * the same phone) are enforced by the screens (storage.c) and checked again here. */
 #include "ovl.h"
 
 const struct part parts[NPART] = {
@@ -10,7 +16,7 @@ const struct part parts[NPART] = {
 	{ "nvram", G_RADIO }, { "nvdata", G_RADIO }, { "nvcfg", G_RADIO }, { "protect1", G_RADIO }, { "protect2", G_RADIO },
 };
 
-/* bytes per file */
+/* bytes per file (FAT32 files stay under 4 GiB). Tagged so test/test_backup.py can shrink it in the image. */
 static const volatile struct { char tag[8]; u64 v; } piece = { "PIECESZ:", 2048ull << 20 };
 #define PIECE (piece.v)
 #define CHUNK (4u << 20)                /* bytes per read / write */
@@ -70,7 +76,7 @@ static void tick(struct prog *pg, u64 n)
 		pg->cb(pg);
 }
 
-/* hash file pieces of partition i on the card */
+/* hash file pieces of partition i on the card (size bytes) into out; 0 ok */
 static const char *hash_files(struct vol *v, u32 dir, u32 i, u64 size, u8 *buf, u8 *out, struct prog *pg)
 {
 	struct sha256 h;
@@ -137,19 +143,20 @@ static u64 sel_bytes(u32 mask, u64 *sz)
 	return t;
 }
 
-/* ---- backup folders */
+/* ---- backup folders ---- */
 struct scan { char nm[99][11]; u32 cl[99]; };
 
 static void set_n83(char *o, u32 num) { snprintf(o, 12, "BACKUP%02u   ", num); }
 
-static u32 set_num(const char *n)       /* "BACKUP07 " -> 7, else 0 */
+static u32 set_num(const char *n)       /* "BACKUP07   " -> 7, else 0 */
 {
 	if (neq(n, "BACKUP", 6) || n[6] < '0' || n[6] > '9' || n[7] < '0' || n[7] > '9' || neq(n + 8, "   ", 3))
 		return 0;
 	return (u32)(n[6] - '0') * 10 + (u32)(n[7] - '0');
 }
 
-/* old layout (BACKUP.TXT right in MORPHEUS/) */
+/* old layout (BACKUP.TXT right in MORPHEUS/): that folder becomes MORPHEUS/BACKUP01. Order: the new MORPHEUS is
+ * complete before the root entry is switched to it (one sector write). */
 static int migrate(struct vol *v, u32 *mdir)
 {
 	struct dent e, r;
@@ -164,7 +171,7 @@ static int migrate(struct vol *v, u32 *mdir)
 	return 0;
 }
 
-/* folders of the backups in mdir */
+/* folders of the backups in mdir (old layout: mdir itself = 01) */
 static u32 scan_sets(struct vol *v, u32 mdir, struct scan *sc)
 {
 	struct dent e;
@@ -202,7 +209,7 @@ static const char *set_find(struct vol *v, u32 *num, u32 *dir)
 	return 0;
 }
 
-/* delete backup folder sn */
+/* delete backup folder sn (8.3) in mdir: entry first, then its files and clusters */
 static int set_del(struct vol *v, u32 mdir, const char *sn)
 {
 	struct dent e;
@@ -389,7 +396,7 @@ out:
 	return e;
 }
 
-/* ---- restore */
+/* ---- restore ---- */
 static int hexval(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1; }
 
 static const char *word(const char *s, char *o, u32 max)
@@ -414,7 +421,7 @@ static u64 num(const char *s)
 	return n;
 }
 
-/* reads BACKUP.TXT: b[] filled */
+/* reads BACKUP.TXT: b[] filled (present = in the backup), serial = the backup's phone serial (64 B). 0 ok */
 static const char *toc_parse(struct vol *v, u32 dir, struct bk *b, char *serial, u8 *buf)
 {
 	struct dent e;
@@ -503,7 +510,7 @@ const char *backup_read(u32 num, struct bk *b, char *serial, char *msg)
 	return r;
 }
 
-/* every backup on the card, newest first */
+/* every backup on the card, newest first (up to MAXSET) */
 const char *backup_sets(struct bset *out, u32 *n, char *msg)
 {
 	struct vol v;
@@ -560,7 +567,7 @@ out:
 
 
 
-/* write the chosen partitions back */
+/* write the chosen partitions back (mask) from the backup b (from backup_read) */
 const char *restore_run(u32 num, u32 mask, struct bk *b, struct prog *pg, char *msg)
 {
 	struct vol v;
@@ -600,7 +607,7 @@ const char *restore_run(u32 num, u32 mask, struct bk *b, struct prog *pg, char *
 		}
 	pg->total = tot * 3;
 	pg->done = 0;
-	/* 1. check the whole backup first */
+	/* 1. check the whole backup first: nothing is written if any piece is wrong */
 	pg->step = "1/3 Checking the backup";
 	for (i = 0; i < NPART; i++) {
 		if (!(mask >> i & 1))

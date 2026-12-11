@@ -1,11 +1,19 @@
 #!/usr/bin/env python3
-# v16: stop lk from ever burning the Disable_BROM_CMD eFuse
-import sys, hashlib
+# v16: stop lk from ever burning the Disable_BROM_CMD eFuse.
+# lk's boot path calls Transsion's "TRAN Blowing" routine 0x311a8 at 0xd0b8. It reads the tran_devctrl block
+# in proinfo (offset 0x220000, magic 0x0d7a5525); if present with the "don't blow" bit clear and vbat >= 3.75 V
+# it blows eFuse word 8 bit 0x100 (Disable_BROM_CMD, one-time, irreversible) via 0x3b430 -> 0x3b044.
+# The routine only reads and logs (no globals); the next call 0x31280 still reads the fuse for
+# androidboot.blow_disbrom. Patch: `bl 0x311a8` -> `nop`. 4 bytes, no cave space.
+# Usage: add_noblow.py <v15 or v15-font8> <out>
+import sys, os, hashlib
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import device as D
 SRC, DST = sys.argv[1], sys.argv[2]
-OK_SRC = {"1fc20679": "v15", "a82c2c4a": "v15-font8", "77602eb6": "v15s-font8"}
-LK_OFF, LK_SIZE = 0x200, 0xe0ec8
-SITE = 0xd0b8
-BL_BLOW = (0x94000000 | (((0x311a8 - SITE) >> 2) & 0x3ffffff)).to_bytes(4, 'little')
+OK_SRC = D.IN_NOBLOW
+LK_OFF, LK_SIZE = D.LK_OFF, D.LK_SIZE
+SITE = D.NOBLOW_SITE
+BL_BLOW = (0x94000000 | (((D.EFUSE_BLOW - SITE) >> 2) & 0x3ffffff)).to_bytes(4, 'little')
 NOP = (0xd503201f).to_bytes(4, 'little')
 
 src = open(SRC, 'rb').read()
@@ -13,14 +21,10 @@ h = hashlib.sha256(src).hexdigest()
 assert h[:8] in OK_SRC, "source is not v15 / v15-font8 / v15s-font8 (%s)" % h[:8]
 img = bytearray(src)
 lk = lambda a: LK_OFF + a
-assert img[lk(SITE):lk(SITE)+4] == BL_BLOW, "0xd0b8 is not `bl 0x311a8`"
+assert img[lk(SITE):lk(SITE)+4] == BL_BLOW, "%#x is not `bl %#x`" % (SITE, D.EFUSE_BLOW)
 img[lk(SITE):lk(SITE)+4] = NOP
 
-LK_PAD = (LK_SIZE + 15)//16*16
-old_h = hashlib.sha256(src[LK_OFF:LK_OFF+LK_PAD]).digest()
-assert src.count(old_h) == 1 and 0xe10d0 < src.index(old_h) < 0xe1fd0
-pos = src.index(old_h)
-img[pos:pos+32] = hashlib.sha256(bytes(img[LK_OFF:LK_OFF+LK_PAD])).digest()
+pos = D.fix_cert2(src, img)
 diff = [i for i in range(len(src)) if src[i] != img[i]]
 assert all(lk(SITE) <= i < lk(SITE)+4 or pos <= i < pos+32 for i in diff)
 open(DST, 'wb').write(img)

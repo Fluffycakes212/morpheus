@@ -1,18 +1,39 @@
-# Adds `fastboot fetch <partition> <file>`
-import sys, hashlib, keystone
+# Adds `fastboot fetch <partition> <file>` (read-only) on top of the v8 image (v6 menu + fastboot boot).
+#
+# Host protocol (AOSP fastboot): getvar max-fetch-size, getvar partition-size:<p>, then per chunk
+# "fetch:<p>:0x<offset>:0x<size>" -> device "DATA%08x", raw bytes, "OKAY".
+#
+# lk pieces used (lk-section offsets):
+#   0x4c90 fastboot_register(name, handler, 1, 0)   0x4d54 publish_variable(name, value) (strdups both)
+#   0x503c fastboot_okay(msg)  0x5004 fastboot_fail(msg)  0x971c usb_write(buf, len) -> bytes or -1
+#   0x5d3dc bio_open_by_label(name)  0x5d2e0 bio_open(name)  0x5d36c bio_close(dev)
+#   0x5d468 bio_read(dev, buf, off, len) -> bytes (clamped to [dev+0x20] = device size)
+#   0x5ed00 snprintf  0x8ee5b "DATA%08x"  0x8faa4 ""   [0x112070] 64 MB download buffer (staging)
+# Patch: 0xd20 (last insn of fbb_reg, `b fastboot_register` for "boot") -> `b fbf_more`, which registers
+# "boot", then "fetch:", and publishes max-fetch-size = 0x4000000. Code lives in cave3 (lk+0x8c5bc..0x8d000).
+# Data is sent in 16 KB usb_write calls (same size lk's usb_read uses). The IN endpoint ([0x1122b8]) has
+# byte +0x2d != 1 -> udc_request_queue 0x4aabc sets the QMU GPD ZLP flag (GPD byte 0xf bit 5), so every
+# 512-multiple write would end with a zero-length packet, and the host's 1 MB read stops there ("Failed to
+# read all 1048576 bytes", seen on v9). During the data phase the byte is set to 1 (no ZLP), then restored.
+# That alone did NOT fix it (v10): lk runs TX ZLP in QMU "HW mode" - qmu start 0x4bf68 (dir 0x80) sets
+# QCR2 (0x11200808, VA 0xffff000011200808) bit 0x1000000 << (ep-1), so the controller adds the ZLP itself.
+# v11 also clears that bit during the data phase and writes the original QCR2 value back afterwards.
+import sys, os, hashlib, keystone
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import device as D
+from device import pg, lo, mov64
 SRC, DST = sys.argv[1], sys.argv[2]
-SRC_SHA = "7882a296"  # v8-fbboot
-LK_OFF, LK_SIZE = 0x200, 0xe0ec8
-CODE = 0x8c5bc; CODE_END = 0x8d000
+SRC_SHA = D.IN_V11                   # v8-fbboot
+LK_OFF, LK_SIZE = D.LK_OFF, D.LK_SIZE
+CODE = D.FETCH_CODE; CODE_END = D.FETCH_CODE_END
 
-REG = 0x4c90; PUBLISH = 0x4d54; FB_OKAY = 0x503c; FB_FAIL = 0x5004; USB_WRITE = 0x971c
-BIO_OPEN_LABEL = 0x5d3dc; BIO_OPEN = 0x5d2e0; BIO_CLOSE = 0x5d36c; BIO_READ = 0x5d468
-SNPRINTF = 0x5ed00; S_DATA = 0x8ee5b; S_EMPTY = 0x8faa4
-G = 0x112000
-HOOK = 0xd20  # `b 0x4c90` at the end of fbb_reg
+REG = D.FB_REGISTER; PUBLISH = D.FB_PUBLISH; FB_OKAY = D.FB_OKAY; FB_FAIL = D.FB_FAIL; USB_WRITE = D.USB_WRITE
+BIO_OPEN_LABEL = D.BIO_OPEN_LABEL; BIO_OPEN = D.BIO_OPEN; BIO_CLOSE = D.BIO_CLOSE; BIO_READ = D.BIO_READ
+SNPRINTF = D.SNPRINTF; S_DATA = D.S_LK_DATA; S_EMPTY = D.S_LK_EMPTY
+G = pg(D.FB_DL_BASE)
+assert pg(D.USB_IN_EP) == G
+HOOK = D.FETCH_HOOK                  # `b FB_REGISTER` at the end of fbb_reg (v8)
 MAXF = 0x4000000
-def pg(a): return a & ~0xfff
-def lo(a): return a & 0xfff
 
 asm = f"""
 fbf_more:
@@ -80,7 +101,7 @@ lbl_szok:
     cmp  x20, x11
     b.hi lbl_big
     adrp x22, {G:#x}
-    ldr  x22, [x22, #0x70]
+    ldr  x22, [x22, #{lo(D.FB_DL_BASE):#x}]
     cbz  x22, lbl_rderr_c
     mov  x0, x21
     mov  x1, x22
@@ -104,13 +125,11 @@ lbl_szok:
     cmp  w0, #12
     b.ne lbl_out
     adrp x9, {G:#x}
-    ldr  x23, [x9, #0x2b8]
+    ldr  x23, [x9, #{lo(D.USB_IN_EP):#x}]
     ldrb w21, [x23, #0x2d]
     mov  w9, #1
     strb w9, [x23, #0x2d]
-    movz x9, #0x0808
-    movk x9, #0x1120, lsl #16
-    movk x9, #0xffff, lsl #48
+    {mov64('x9', D.USB_QCR2)}
     ldr  w19, [x9]
     ldrb w10, [x23, #0x1c]
     sub  w10, w10, #1
@@ -138,9 +157,7 @@ lbl_done:
     mov  w24, #1
 lbl_restore:
     strb w21, [x23, #0x2d]
-    movz x9, #0x0808
-    movk x9, #0x1120, lsl #16
-    movk x9, #0xffff, lsl #48
+    {mov64('x9', D.USB_QCR2)}
     str  w19, [x9]
     cbz  w24, lbl_out
     adrp x0, {pg(S_EMPTY):#x}
@@ -223,7 +240,7 @@ for name, data in strings:
 ks = keystone.Ks(keystone.KS_ARCH_ARM64, keystone.KS_MODE_LITTLE_ENDIAN)
 code = bytes(ks.asm(asm, CODE)[0])
 assert CODE + len(code) <= CODE_END, hex(len(code))
-def label_addr(lbl):  # every arm64 instruction is 4 bytes
+def label_addr(lbl):   # every arm64 instruction is 4 bytes; labels sit before the strings
     pre = asm.split(f"\n{lbl}:")[0]
     return CODE + 4*sum(1 for l in pre.splitlines() if l.strip() and not l.strip().endswith(':'))
 A = {l: label_addr(l) for l in ("fbf_more", "fbf_cmd", "parse")}
@@ -237,11 +254,7 @@ assert img[lk(HOOK):lk(HOOK)+4] == bytes(ks.asm(f"b {REG:#x}", HOOK)[0]), "hook 
 img[lk(CODE):lk(CODE)+len(code)] = code
 img[lk(HOOK):lk(HOOK)+4] = bytes(ks.asm(f"b {A['fbf_more']:#x}", HOOK)[0])
 
-LK_PAD = (LK_SIZE + 15)//16*16
-old_h = hashlib.sha256(src[LK_OFF:LK_OFF+LK_PAD]).digest()
-assert src.count(old_h) == 1 and 0xe10d0 < src.index(old_h) < 0xe1fd0
-pos = src.index(old_h)
-img[pos:pos+32] = hashlib.sha256(bytes(img[LK_OFF:LK_OFF+LK_PAD])).digest()
+D.fix_cert2(src, img)
 open(DST, 'wb').write(img)
 print("fetch code %d B at lk+%#x;" % (len(code), CODE), {k: hex(v) for k, v in A.items()})
 print("sha256", hashlib.sha256(img).hexdigest())
