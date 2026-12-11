@@ -1,34 +1,54 @@
-# Morpheus for the Infinix Note 30 (X6833B), lk images
+# Morpheus for the Infinix Note 30 (X6833B)
 
 Morpheus is a boot manager and SD card backup tool built into the Fenrir lk (the bootloader).
 It is an lk file, not a ROM: Android and its data stay as they are. Only for the X6833B on the stock ROM.
 
-## Files
-| File | What |
-|---|---|
-| `x6833b-fenrir-morpheus-v19-font8.bin` | Current version: several backups on the card (Backup 01, 02, ...), restore from any of them, delete old ones |
-| `x6833b-fenrir-morpheus-v19-font8-single-backup.bin` | Previous version: one backup on the card (a new backup replaces the old one) |
-| `1_…png` to `6_…png` | The screens (1080x2460) |
-| `SHA256SUMS` | Checksums of the two images |
-| `source/` | Source code and build script (see `source/README.md`) |
-| `CHANGELOG.md` | Versions |
+<p align="center">
+  <img src="1_boot_manager.png" width="250" alt="Boot manager">
+  <img src="2_external_storage.png" width="250" alt="External storage">
+  <img src="3_sd_card.png" width="250" alt="SD card">
+</p>
+<p align="center">
+  <img src="4_backup_pick.png" width="250" alt="Pick partitions to back up">
+  <img src="5_backing_up.png" width="250" alt="Backing up">
+  <img src="6_restore_choose_backup.png" width="250" alt="Choose a backup to restore">
+</p>
 
 ## Features
 - Boot manager on every start: Normal boot, Recovery, Fastboot, Reboot, Power off, 10 s auto boot.
 - External storage: SD card name, size, free space and % available (USB drives are not supported).
 - Back up partitions to a FAT32 microSD card (boot, init_boot, vendor_boot, dtbo, vbmeta, logo, super, metadata,
-  radio/IMEI). Every file is read back and checked with SHA-256.
-- Restore: the backup is checked before anything is written, then read back after writing. super is always
-  restored with metadata and vbmeta; radio/IMEI partitions only onto the phone they came from.
+  radio/IMEI). Several backups on one card (MORPHEUS/BACKUP01, 02, ...). Every file is read back and checked with SHA-256.
+- Restore from any backup: the backup is checked before anything is written, then read back after writing. super is
+  always restored with metadata and vbmeta; radio/IMEI partitions only onto the phone they came from.
+- Delete old backups from the menu.
+- Extra fastboot commands: `fastboot boot`, `fastboot fetch`, `fastboot oem sd ...` (info, backup, list, restore, delete).
+- The lk never burns the BootROM-disable eFuse.
 - Tested on the phone: boot and vendor_boot on both slots overwritten with random data, restored from the card
   in the menu, Android booted, checksums equal to the originals.
+
+## Files
+| File | What |
+|---|---|
+| `source/` | Build scripts and C code (see `source/README.md`) |
+| `1_…png` to `6_…png` | The screens (1080x2460) |
+| `CHANGELOG.md` | Versions |
+| `SHA256SUMS` | Checksums of the v19 lk images |
+
+## Build
+Morpheus is a patch set on top of the Fenrir lk, which is not included here.
+Get Fenrir from its own channel, then:
+
+    source/build.sh <fenrir lk image>
+
+The output matches the checksums in `SHA256SUMS`.
 
 ## Install
     adb reboot bootloader
     fastboot flash lk_a x6833b-fenrir-morpheus-v19-font8.bin
     fastboot reboot
 
-Keep a copy of your current lk first (`fastboot fetch` is not in stock lk; use your own backup tool).
-Never flash a stock lk or a stock OTA over it.
+Keep a copy of your current lk first. Never flash a stock lk or a stock OTA over it.
 
-Contains Fenrir: see the Fenrir post for the base and its sharing terms.
+## Credits
+Based on Fenrir: see the Fenrir post for the base and its sharing terms.
