@@ -1,7 +1,7 @@
 # Morpheus for the Infinix Note 30 (X6833B)
 
 Morpheus is a boot manager and SD card backup tool built into the Fenrir lk (the bootloader).
-It is an lk file, not a ROM: Android and its data stay as they are. Only for the X6833B on the stock ROM.
+It is an lk file, not a ROM: Android and its data stay as they are.
 
 <p align="center">
   <img src="1_boot_manager.png" width="250" alt="Boot manager">
@@ -13,6 +13,14 @@ It is an lk file, not a ROM: Android and its data stay as they are. Only for the
   <img src="5_backing_up.png" width="250" alt="Backing up">
   <img src="6_restore_choose_backup.png" width="250" alt="Choose a backup to restore">
 </p>
+
+## Tested on
+| | |
+|---|---|
+| Phone | Infinix Note 30 (X6833B), MediaTek MT6789 |
+| ROM | Project Infinity, Android 17 (CP2A.260605.016) |
+| Kernel | Trinity 5.10.269 (KagamiChihiro + KernelSU Next) |
+| Bootloader | Fenrir lk, reports locked / green |
 
 ## Features
 - Boot manager on every start: Normal boot, Recovery, Fastboot, Reboot, Power off, 10 s auto boot.
