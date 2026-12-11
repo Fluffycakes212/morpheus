@@ -1,0 +1,6 @@
+# build output
+source/out/
+__pycache__/
+*.pyc
+# the Fenrir base lk (not ours to share)
+x6833b-fenrir.bin

@@ -1,0 +1,129 @@
+/* Morpheus storage-code loader */
+#include "lk.h"
+
+#define IO(a) (*(volatile u32 *)(0xffff000000000000UL | (u32)(a)))
+static int neq(const void *a, const void *b, u32 n)      /* != 0 if the n bytes differ */
+{
+	const u8 *x = a, *y = b;
+	while (n--)
+		if (*x++ != *y++)
+			return 1;
+	return 0;
+}
+
+/* ---- storage code loader ---- The image file carries the storage code */
+#define OVL_OFF  0x300000u
+#define OVL_VA   0xffff00004e000000UL
+#define OVL_MAX  0x40000u
+struct ovl_hdr {
+	char magic[8];
+	u32 size, entry;
+	u64 va;
+	u32 sum, pad;
+	u64 link[4];                            /* resident ovl_load, cmd_sd as linked */
+};
+
+typedef int (*ovl_fn)(const char *arg, char *msg, u8 *st);
+void cmd_sd(const char *arg, void *data, unsigned sz);
+
+const char *ovl_load(ovl_fn *fn)
+{
+	char name[8] = "lk";
+	const char *sfx = slot_suffix();
+	struct ovl_hdr h, *m = (struct ovl_hdr *)OVL_VA;
+	void *dev;
+	u8 *raw, *buf;
+	u32 i, sum = 0x811c9dc5u, n;
+	u64 p;
+	int r;
+	memcpy(name + 2, sfx, 3);
+	dev = bio_open_by_label(name);
+	if (!dev)
+		return "lk partition not found";
+	bio_read(dev, &h, OVL_OFF, sizeof(h));
+	if (neq(h.magic, "MORPHOVL", 8) || h.size > OVL_MAX || h.entry >= h.size || h.va != OVL_VA ||
+	    h.link[0] != (u64)ovl_load || h.link[1] != (u64)cmd_sd || h.link[2] || h.link[3]) {
+		bio_close(dev);
+		return "storage code missing or from another build";
+	}
+	n = (sizeof(h) + h.size + 0xfff) & ~0xfffu;          /* header + code, whole pages */
+	raw = malloc(n + 0x1000);
+	if (!raw) {
+		bio_close(dev);
+		return "out of memory";
+	}
+	buf = (u8 *)(((u64)raw + 0xfff) & ~0xfffUL);
+	memset(buf, 0, n);
+	bio_read(dev, buf, OVL_OFF, sizeof(h) + h.size);
+	bio_close(dev);
+	for (i = 0; i < h.size; i++)
+		sum = (sum ^ buf[sizeof(h) + i]) * 0x01000193u;
+	if (sum != h.sum || neq(buf, &h, sizeof(h))) {
+		free(raw);
+		return "storage code checksum mismatch";
+	}
+	for (p = (u64)buf; p < (u64)buf + n; p += 64)
+		__asm__ volatile("dc cvau, %0" :: "r"(p) : "memory");
+	__asm__ volatile("dsb ish" ::: "memory");
+	p = OVL_VA;
+	r = vmm_alloc_physical(kernel_aspace, "morpheus", n, (void **)&p, 12, (u64)buf - 0xffff000000000000UL, 1, 8);
+	if (r) {
+		/* -5 = the VA is taken: by an earlier load in this boot */
+		free(raw);
+		if (r != -5)
+			return "could not map the storage code";
+		if (neq(m, &h, sizeof(h)))
+			return "storage code changed: reboot first";
+	}
+	__asm__ volatile("ic iallu; dsb ish; isb" ::: "memory");
+	*fn = (ovl_fn)(OVL_VA + sizeof(h) + h.entry);
+	return 0;
+}
+
+/* fastboot oem sd <command>: all in the storage code */
+void cmd_sd(const char *arg, void *data, unsigned sz)
+{
+	char msg[96];
+	const char *e;
+	ovl_fn fn;
+	while (arg && *arg == ' ')
+		arg++;
+	e = ovl_load(&fn);
+	if (!e && fn(arg && *arg ? arg : "init", msg, 0))
+		e = msg;
+	if (e)
+		fastboot_fail(e);
+	else
+		fastboot_okay("");
+}
+
+#ifdef MORPHEUS_MENU
+#define GPIO 0x10005000u
+/* card present? */
+static int card_in(void)
+{
+	return !!(IO(GPIO + 0x200) & (1u << 7));
+}
+
+/* Boot manager hooks */
+void menu_probe(u8 *st)
+{
+	char msg[96];
+	ovl_fn fn;
+	if (!card_in())
+		return;                         /* stays greyed "none" */
+	if (ovl_load(&fn)) {
+		*(const char **)(st + 264) = "storage code missing";
+		return;
+	}
+	fn("probe", msg, st);
+}
+
+void menu_open(u8 *st)
+{
+	char msg[96];
+	ovl_fn fn;
+	if (!ovl_load(&fn))
+		fn("open", msg, st);
+}
+#endif
