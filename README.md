@@ -89,6 +89,7 @@ Keep a copy of your current lk first. Never flash a stock lk or a stock OTA over
 - **Fenrir** ([vrtcode/fenrir](https://github.com/vrtcode/fenrir)): the patched lk Morpheus is built on. See the Fenrir
   post for the base file and its sharing terms.
 - **Fenrir for the X6833B**: KazeTheLight, with yuutazen and mozzkaa (testing), on Telegram.
+- **Testing**: @tawsif4606.
 - **font_10x18**: from AOSP `bootable/recovery` (Apache License 2.0).
 
 ## License
