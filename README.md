@@ -44,7 +44,7 @@ the phone already runs Fenrir:
 
 ### Not a feature yet: dual boot
 Dual booting is **not** supported yet. The lk image is too small to hold it next to the current features, and it
-needs further testing before it is added.
+needs further testing before it is added. It may also be discontinued and never added.
 
 ## Download
 From [Releases](https://github.com/Fluffycakes212/morpheus/releases/latest):
