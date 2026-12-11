@@ -48,10 +48,9 @@ From [Releases](https://github.com/Fluffycakes212/morpheus/releases/latest):
 | File | What |
 |---|---|
 | `x6833b-fenrir-morpheus-v19-font8.bin` | Current version: several backups on the card, restore from any of them, delete old ones |
-| `x6833b-fenrir-morpheus-v19-font8-single-backup.bin` | Previous version: one backup on the card (a new backup replaces the old one) |
 | `morpheus-v19-source.zip` | Source code and build script |
 
-Check the images against `SHA256SUMS` before flashing.
+Check the image against `SHA256SUMS` before flashing.
 
 ## Files in this repo
 | File | What |
@@ -59,7 +58,7 @@ Check the images against `SHA256SUMS` before flashing.
 | `source/` | Build scripts and C code (see `source/README.md`) |
 | `1_…png` to `6_…png` | The screens (1080x2460) |
 | `CHANGELOG.md` | Versions |
-| `SHA256SUMS` | Checksums of the v19 lk images |
+| `SHA256SUMS` | Checksum of the v19 lk image |
 
 ## Build
 Morpheus is a patch set on top of the Fenrir lk, which is not included here.
