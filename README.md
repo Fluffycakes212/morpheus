@@ -42,6 +42,10 @@ the phone already runs Fenrir:
 - Tested on the phone: boot and vendor_boot on both slots overwritten with random data, restored from the card
   in the menu, Android booted, checksums equal to the originals.
 
+### Not a feature yet: dual boot
+Dual booting is **not** supported yet. The lk image is too small to hold it next to the current features, and it
+needs further testing before it is added.
+
 ## Download
 From [Releases](https://github.com/Fluffycakes212/morpheus/releases/latest):
 
