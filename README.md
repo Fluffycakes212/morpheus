@@ -142,6 +142,19 @@ machine: only the running ROM's partitions carry the normal names (`boot_a`, `su
 2. Open Select ROM > your new ROM > Switch.
 3. Wait. The first start can take several minutes.
 
+#### Questions
+**Why can't I install a ROM directly from the phone?**
+Because your files are stored inside Android, which hasn't woken up yet. At that point they are still encrypted, so Morpheus can't
+read them.
+
+**What about the SD card?**
+Morpheus can read the card, but it can't install ROMs from it. The card uses FAT32, which only allows files up to 4 GB, and Morpheus
+would also have to unpack the zip and build a system image of up to 10 GB. SD cards are also slow and wear out faster than the
+phone's internal storage, so there is little point in building it. The PC does this work instead.
+
+**Why not from inside Android?**
+It would need root and a special app to write to the other ROM's partitions. That hasn't been built.
+
 #### Details
 With no key pressed for 10 seconds the active ROM starts; after a crash the menu waits.
 
