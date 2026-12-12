@@ -155,6 +155,10 @@ phone's internal storage, so there is little point in building it. The PC does t
 **Why not from inside Android?**
 It would need root and a special app to write to the other ROM's partitions. That hasn't been built.
 
+**Does it wear out the UFS (internal storage) fast?**
+Nah, scrolling brainrot every day wears it out way more than flashing a few ROMs 😹. Installing a ROM writes up to about 10 GB once, and
+switching ROMs only rewrites a tiny partition table.
+
 #### Details
 With no key pressed for 10 seconds the active ROM starts; after a crash the menu waits.
 
