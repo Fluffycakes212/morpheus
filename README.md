@@ -40,6 +40,8 @@ before flashing.
 >
 > Still stuck after reading? That's okay, just ask and include a screenshot of the error.
 >
+> This is my first ever project, so please go easy on me. I'm still learning, and feedback and bug reports are always welcome.
+>
 > I'm just sharing quality-of-life mods. Enjoy!
 
 ## Tested on
