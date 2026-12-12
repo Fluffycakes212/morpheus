@@ -29,6 +29,9 @@ before flashing.
 > ROMs so you can backtrack what you did without the need to format data.
 >
 > Don't rely on knowledge being spoon-fed to you.
+>
+> If something seems confusing or likely to brick your phone, remember that it is your responsibility to learn and understand it, not
+> simply to copy and paste commands. **READ IT.**
 
 ## Tested on
 | | |
