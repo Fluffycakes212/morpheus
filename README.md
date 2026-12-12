@@ -32,6 +32,8 @@ before flashing.
 >
 > If something seems confusing or likely to brick your phone, remember that it is your responsibility to learn and understand it, not
 > simply to copy and paste commands. **READ IT.**
+>
+> A lot of people use their mouths instead of their brains. Remember that, and don't be like them.
 
 ## Tested on
 | | |
