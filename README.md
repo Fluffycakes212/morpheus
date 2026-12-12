@@ -1,5 +1,9 @@
 # Morpheus for the Infinix Note 30 (X6833B)
 
+> I was once a beginner, just like you. I bricked my phone multiple times and lost sleep over flashing the wrong recovery or boot image.
+> What made me improve was curiosity, and I know you have it too, because you are reading this. Once you know enough, come and help me
+> build great things.
+
 Morpheus is a boot manager, multi-boot system and SD card backup tool built into the Fenrir lk (the bootloader). Think of it as the
 phone's BIOS / UEFI: it runs before Android or any recovery and starts everything else. It is an lk file, not a ROM:
 installing it leaves Android and its data as they are (only the optional multi-boot split erases data). Because it starts Android and every recovery, a broken lk means no menu, no
@@ -39,6 +43,9 @@ before flashing.
 > long as you don't confirm a split, restore or delete. To go back, flash your lk backup.
 >
 > Still stuck after reading? That's okay, just ask and include a screenshot of the error.
+>
+> **Status:** this is an early release, so don't expect it to be perfect. Everything seems to work on my phone so far. I'm now
+> restructuring this page and the instructions to make them more user-friendly, and I plan to port Morpheus to other devices soon.
 >
 > This is my first ever project, so please go easy on me. I'm still learning, and feedback and bug reports are always welcome.
 >
