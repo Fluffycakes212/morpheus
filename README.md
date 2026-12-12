@@ -32,7 +32,7 @@ before flashing.
 
 **ROM:** stock or custom does not matter: Morpheus only replaces the lk, not Android. What matters is whether
 the phone already runs Fenrir:
-- **Already on Fenrir:** flash lk_a, no format needed. Android and your data stay as they are (tested).
+- **Already on Fenrir:** flash the lk of your current slot (see [Install](#install)), no format needed. Android and your data stay as they are (tested).
 - **Not on Fenrir yet (stock lk):** follow the Fenrir post first. It lists a data format, because the reported
   boot state changes (unlocked/orange to locked/green) and the encryption may stop opening. Back up first;
   format only if it bootloops or asks for a password.
@@ -104,15 +104,45 @@ How a start works:
 
 ```mermaid
 flowchart TD
-    A[Power on] --> B[Preloader]
-    B --> C["lk with Morpheus<br/>checks the partition table"]
-    C --> D{"Boot menu:<br/>which ROM?"}
-    D -- Active ROM --> E["Load boot_a, super, userdata<br/>(they belong to the active ROM)"]
-    E --> F[Android starts]
-    D -- Another ROM --> G["Swap the partition names<br/>(no data is moved)"]
-    G --> H[Restart]
-    H --> B
+    A[Power on]:::phone --> B[Preloader]:::phone
+    B --> S{"Which slot is set?"}:::ask
+    S -- a --> LA["lk_a: Morpheus"]:::morph
+    S -- b --> LB["lk_b: Morpheus"]:::morph
+    LA --> T{"Partition table OK?"}:::ask
+    LB --> T
+    T -- No --> R["Repair from the good copy"]:::morph
+    R --> M[Boot menu]:::morph
+    T -- Yes --> M
+    M --> C{"Change the ROM?"}:::ask
+    C -- No --> L["Load the active ROM:<br/>boot, super, userdata"]:::good
+    L --> Z[Android starts]:::good
+    C -- Yes --> P{"On slot a?"}:::ask
+    P -- No --> X["Refused, nothing is changed:<br/>see the slot b note"]:::stop
+    P -- Yes --> I{"ROM installed?"}:::ask
+    I -- No --> N["Can't be selected:<br/>install it from the PC"]:::stop
+    I -- Yes --> W["Swap the partition names<br/>(no data is moved)"]:::morph
+    W --> Q[Restart]:::phone
+    Q --> B
+
+    classDef phone fill:#424242,stroke:#9e9e9e,color:#ffffff
+    classDef morph fill:#1e5aff,stroke:#0b2e99,color:#ffffff
+    classDef ask fill:#ffb300,stroke:#8a6100,color:#000000
+    classDef good fill:#1b7f3b,stroke:#0d4420,color:#ffffff
+    classDef stop fill:#c62828,stroke:#6d1010,color:#ffffff
 ```
+
+The graph assumes Morpheus is on both `lk_a` and `lk_b`. With no key pressed for 10 seconds the active ROM starts; after a crash
+the menu waits.
+
+> [!NOTE]
+> **Slot b:** multi-boot works from slot a only. On slot b Morpheus refuses to split, add, delete or switch ROMs and changes nothing.
+> - **Switched to slot b by accident** (your ROM is in slot a): `fastboot --set-active=a`, then restart.
+> - **Your ROM really runs from slot b** (for example after a system update): don't just switch, slot a may hold an old or
+>   incomplete ROM. Back up your files to a PC, make sure `lk_a` has Morpheus or Fenrir (never a stock lk), install your full ROM
+>   into slot a in a way that does not replace the lk, set slot a and check that Android starts. Only then split the storage.
+> - If slot a does not start, go back with `fastboot --set-active=b`. Don't accept "Factory data reset": both slots use the same data.
+>
+> These slot b steps are not tested on a phone.
 
 - **How many:** your main ROM + up to 6 more. Main keeps at least 50 GB, every extra ROM needs about 30.4 GB (10.4 GB system +
   20 GB data), so on a 256 GB phone 1 or 2 extra ROMs are comfortable.
@@ -174,11 +204,20 @@ your phone and fill it in; the guide is [`source/docs/PORTING.md`](source/docs/P
 does not boot, so have a working BootROM rollback (mtkclient / antumbra) first.
 
 ## Install
-    adb reboot bootloader
-    fastboot flash lk_a morpheus-2.1-x6833b.bin
-    fastboot reboot
+1. Keep a copy of your current lk first.
+2. Check which slot your phone uses:
 
-Keep a copy of your current lk first. Never flash a stock lk or a stock OTA over it.
+       adb reboot bootloader
+       fastboot getvar current-slot
+
+3. Flash Morpheus to that slot: `lk_a` if it says `a`, `lk_b` if it says `b`.
+
+       fastboot flash lk_a morpheus-2.1-x6833b.bin
+       fastboot reboot
+
+4. When Android starts fine, you can flash the other slot too, so Morpheus is there whichever slot is set. Multi-boot needs slot a.
+
+ Never flash a stock lk or a stock OTA over it.
 
 ## Credits
 - **Fenrir** ([vrtcode/fenrir](https://github.com/vrtcode/fenrir)): the patched lk Morpheus is built on. See the Fenrir
