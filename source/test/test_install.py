@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Test of tools/morpheus_install.py: payload.bin reader, super image builder (against the header of the stock super.img),
 # zip checks, and what it sends to the phone (a fake `fastboot` that records every command). No phone needed.
-import sys, os, io, struct, zipfile, hashlib, bz2, lzma, gzip, random, tempfile, json, stat, subprocess
+import shutil, sys, os, io, struct, zipfile, hashlib, bz2, lzma, gzip, random, tempfile, json, stat, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__)); TOOL = os.path.join(HERE, '..', 'tools', 'morpheus_install.py')
 sys.path.insert(0, os.path.dirname(TOOL)); import morpheus_install as M
 fails = 0
@@ -62,7 +62,10 @@ r, e = prep(flat); check('image package accepted; nvram, metadata, lk, preloader
 r, e = prep(mkzip('z.zip', {'payload.bin': payload(dict(P, init_boot=bytes(32768)), GR)})); check('blank init_boot (stock ROM) accepted', r and not any(open(r[0]['init_boot'], 'rb').read()), e)
 for n, d in (('init_boot', bytes(16) + blob(32752)), ('boot', bytes(65536))):
     r, e = prep(mkzip('y.zip', {'payload.bin': payload(dict(P, **{n: d}), GR)})); check('%s without its magic refused' % n, r is None and 'does not look like' in e, e)
-ero = lambda n: bytes(1024) + b'\xe2\xe1\xf5\xe0' + blob(n - 1028); zs = lambda d: subprocess.run(['zstd', '-qc'], input=d, capture_output=True, check=True).stdout
+ero = lambda n: bytes(1024) + b'\xe2\xe1\xf5\xe0' + blob(n - 1028); 
+def zs(d):
+    if shutil.which('zstd'): return subprocess.run(['zstd', '-qc', '--stream-size=%d' % len(d)], input=d, capture_output=True, check=True).stdout
+    import zstandard; return zstandard.ZstdCompressor().compress(d)
 E = {'system': ero(1 << 20) + bytes(1 << 20), 'vendor': ero(300 << 10), 'product': ero(8192), 'odm_dlkm': ero(4096)}
 RF = dict({n + '.img.zst': zs(d) for n, d in E.items()}, **{'boot.img.zst': zs(P['boot']), 'recovery.img': P['vendor_boot'], 'fenrir.bin': P['lk'], 'avbctl': b'x', 'META-INF/com/google/android/update-binary': b'#!/sbin/sh\n'})
 rec = mkzip('X6833B-rec.zip', RF); r, e = prep(rec)
@@ -79,10 +82,11 @@ for bad in ((1, 'boot'), (8, 'boot'), (2, 'lk'), (2, 'nvram')):
 
 # ---- fake fastboot ----
 B = os.path.join(T, 'bin'); os.mkdir(B); LOG, STATE = os.path.join(T, 'log'), os.path.join(T, 'state')
-open(B + '/fastboot', 'w').write('''#!%s
+FB = '''#!%s
 import sys, json, os, shutil, re
 a = sys.argv[1:]; st = json.load(open(%r)); d = %r
 if a == ['devices']: print('123 fastboot')
+elif a[:2] == ['RAW', '--cmd']: sys.exit('No backend available') if st.get('noreader') else print('OKAY ' + st['product'])
 elif a[0] == 'getvar': print(a[1] + ': ' + {'product': st['product'], 'current-slot': 'a'}[a[1]], file=sys.stderr)
 elif a == ['oem', 'rom', 'list']:
     for l in st['roms']: print('(bootloader) ' + l, file=sys.stderr)
@@ -94,10 +98,14 @@ elif a[0] == 'fetch' or (a[0] == 'RAW' and a.pop(0)):
     if not os.path.exists(s): sys.exit('no such partition')
     b = bytearray(open(s, 'rb').read()); b[0] ^= st.get('corrupt') == a[1]; open(a[2], 'wb').write(b[:a[3]].ljust(a[3], bytes(1)) if len(a) > 3 else b)
 else: sys.exit('?')
-''' % (sys.executable, STATE, T, LOG)); os.chmod(B + '/fastboot', 0o755)
+''' % (sys.executable, STATE, T, LOG)
+if os.name == 'nt':                         # a real .exe: pip's script launcher + the script as a zip
+    b = io.BytesIO(); z = zipfile.ZipFile(b, 'w'); z.writestr('__main__.py', FB.split('\n', 1)[1]); z.close()
+    open(B + '/fastboot.exe', 'wb').write(open(os.environ['LAUNCHER'], 'rb').read() + b'#!' + sys.executable.encode() + b'\r\n' + b.getvalue())
+else: open(B + '/fastboot', 'w').write(FB); os.chmod(B + '/fastboot', 0o755)
 def tool(*a, **st):
     json.dump(dict(dict(product='x6833b_h894', roms=['1: Main, active, system 10.2 GB, data 150 GB', '2: ROM 2, empty, system 10.2 GB, data 36.8 GB', 'empty space: 0 GB; tables: ok']), **st), open(STATE, 'w'))
-    open(LOG, 'w').close(); r = subprocess.run([sys.executable, TOOL, *a], capture_output=True, text=True, env=dict(os.environ, PATH=B + ':' + os.environ['PATH'], MORPHEUS_FBFETCH=B + '/fastboot RAW'), input='no\n')
+    open(LOG, 'w').close(); r = subprocess.run([sys.executable, TOOL, *a], capture_output=True, text=True, env=dict(os.environ, PATH=B + os.pathsep + os.environ['PATH'], MORPHEUS_FBFETCH=B + '/fastboot RAW'), input='no\n')
     return r, open(LOG).read().split()
 open(T + '/P_tee_a', 'wb').write(P['tee'] + bytes(4096))
 r, l = tool(ota, '--yes'); ok = r.returncode == 0
@@ -110,10 +118,10 @@ r, l = tool(rec, '--yes'); g = lambda n: open(T + '/P_r2_' + n, 'rb').read()
 check('recovery zip installed: dtbo + vbmeta from the running ROM, verity off, only r2_ written', r.returncode == 0 and all(x.startswith('r2_') for x in l) and g('dtbo') == P['dtbo'] and g('vbmeta') == BV[:120] + b'\0\0\0\3' + BV[124:] and l[-1] == 'r2_boot', (r.stderr, l))
 open(T + '/P_tee_a', 'wb').write(bytes(9000)); r, l = tool(ota, '--yes', '--keep-data')
 check('--keep-data: data untouched; other firmware gives a warning', r.returncode == 0 and 'r2_userdata' not in l and 'r2_metadata' not in l and 'WARNING' in r.stdout and 'tee' in r.stdout, r.stdout)
-for what, a, st, want in (('answer "no"', [ota], {}, 'nothing was written'), ('ROM not on the phone', [ota, '--rom', '3', '--yes'], {}, 'no ROM 3'), ('other phone', [ota, '--yes'], dict(product='x678b'), 'not an X6833B'),
+for what, a, st, want in (('USB reader missing', [ota, '--yes'], dict(noreader=1), 'No backend'), ('answer "no"', [ota], {}, 'nothing was written'), ('ROM not on the phone', [ota, '--rom', '3', '--yes'], {}, 'no ROM 3'), ('other phone', [ota, '--yes'], dict(product='x678b'), 'not an X6833B'),
     ('ROM 2 active', [ota, '--yes'], dict(roms=['2: ROM 2, active, x', 'tables: ok']), 'active'), ('table not ok', [ota, '--yes'], dict(roms=['2: ROM 2, ready, x', 'tables: NOT ok']), 'repair')):
     r, l = tool(*a, **st); check('%s: stops, nothing written' % what, r.returncode == 1 and want in r.stderr and not l, (r.stderr, l))
 r, l = tool(ota, '--yes', corrupt='r2_dtbo'); check('read back differs: stops before boot is written', r.returncode == 1 and 'read back differs' in r.stderr and l.count('r2_boot') == 1, (r.stderr, l))
 r, l = tool(ota, '--yes', corrupt='r2_super'); check('super read back differs: stops before boot is written', r.returncode == 1 and 'read back differs' in r.stderr and l.count('r2_boot') == 1, (r.stderr, l))
 check('no leftovers next to the zip', not [x for x in os.listdir(T) if x.startswith('morpheus-rom-')])
-import shutil; shutil.rmtree(T); print('install: %s' % ('all passed' if not fails else '%d FAILED' % fails)); sys.exit(1 if fails else 0)
+shutil.rmtree(T, ignore_errors=True); print('install: %s' % ('all passed' if not fails else '%d FAILED' % fails)); sys.exit(1 if fails else 0)

@@ -15,9 +15,22 @@ import sys, usb.core, usb.util
 CHUNK = 0x4000000          # lk's max-fetch-size
 
 
+def backend():
+    """Windows and macOS have no libusb of their own: take the one from `pip install libusb-package`"""
+    try:
+        import libusb_package
+        return libusb_package.get_libusb1_backend()
+    except ImportError:
+        return None             # pyusb looks for the system's libusb
+
+
 def open_fastboot():
-    for d in usb.core.find(find_all=True):
-        for cfg in d:
+    for d in usb.core.find(find_all=True, backend=backend()):
+        try:
+            cfgs = list(d)
+        except (NotImplementedError, usb.core.USBError):
+            continue            # another device we may not look at
+        for cfg in cfgs:
             for intf in cfg:
                 if (intf.bInterfaceClass, intf.bInterfaceSubClass, intf.bInterfaceProtocol) == (0xff, 0x42, 0x03):
                     try:

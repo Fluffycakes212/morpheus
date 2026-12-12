@@ -111,6 +111,8 @@ machine: only the running ROM's partitions carry the normal names (`boot_a`, `su
   It takes full OTA zips (`payload.bin`), packages with `super.img` and recovery zips with `system.img.zst` etc. It writes only the
   `r2_...` partitions, reads everything back, and never writes lk, preloader, modem or other firmware. `--keep-data` updates a
   ROM without erasing its data, `--prepare-only` checks a zip without a phone. Needs `fastboot`, `pyusb` and, for .zst files, `zstd`.
+  Also a separate download (`morpheus-installer.zip`); Linux and Windows steps: [INSTALLER.md](source/tools/INSTALLER.md).
+  Windows is not tested yet.
 - **Switch:** Select ROM > choose one > Switch. The phone restarts into it.
 - A power cut during a partition table change is repaired at the next start (there are two copies of the table).
 
@@ -130,6 +132,7 @@ From [Releases](https://github.com/Fluffycakes212/morpheus/releases/latest):
 | File | What |
 |---|---|
 | `morpheus-2.1-x6833b.bin` | Current version |
+| `morpheus-installer.zip` | PC tool that installs a ROM zip into an extra ROM |
 | `morpheus-2.1-source.zip` | Source code and build script |
 
 Check the image against `SHA256SUMS` before flashing. Version names: 1.0 = v19, 1.1 = v20, 2.0 = v21 (not released).

@@ -11,7 +11,8 @@ Only these partitions are ever written, always under the name r<N>_...: boot ini
 vbmeta_system vbmeta_vendor super (metadata and userdata are cleared). lk, preloader, modem, tee, logo and everything
 else in the zip is listed as skipped. Zips: full OTA (payload.bin), a package of *.img files with super.img, or a recovery
 zip with system.img.zst, vendor.img.zst ... (its script is never run; a missing dtbo / vbmeta is copied from the running ROM).
-Python 3.8+ with pyusb (pip install pyusb) to read partitions back, fastboot, and zstd for .zst files. Design: docs/MULTIBOOT.md"""
+Needs Python 3.8+, fastboot (platform-tools 34 or newer), pyusb, and for .zst files the program zstd or the Python package zstandard.
+Windows: pip install pyusb libusb-package zstandard"""
 import threading, sys, os, struct, hashlib, zipfile, bz2, lzma, argparse, subprocess, shutil, re, tempfile
 
 BOOT = ['init_boot', 'vendor_boot', 'dtbo', 'vbmeta', 'vbmeta_system', 'vbmeta_vendor', 'boot']     # boot last: it marks the ROM as installed
@@ -169,11 +170,21 @@ def build_super(path, imgs, groups, snapshot):
                     while (b := i.read(4 << 20)): o.seek(len(b), 1) if not any(b) else o.write(b)
 
 # ---------- zip -> images ----------
+def zst_size(z, name):
+    """unpacked size from the .zst header; the Python package does not report a file that ends too early"""
+    import zstandard
+    with z.open(name) as f: n = zstandard.frame_content_size(f.read(64))
+    return n if n >= 0 else None
+
 def unpack(z, name, path):
     """one zip entry -> file with holes for zeros; .zst is decompressed"""
     with z.open(name) as i, open(path, 'wb') as o:
-        if name.endswith('.zst'):
-            if not shutil.which('zstd'): raise Stop('install the program "zstd" first')
+        p = None
+        if name.endswith('.zst') and not shutil.which('zstd'):
+            try: import zstandard
+            except ImportError: raise Stop('install the program "zstd" or the Python package "zstandard" first')
+            src = zstandard.ZstdDecompressor().stream_reader(i, read_across_frames=True); check_end = zst_size(z, name)
+        elif name.endswith('.zst'):
             p = subprocess.Popen(['zstd', '-dcq'], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
             def feed():
                 try: shutil.copyfileobj(i, p.stdin, 1 << 20)
@@ -183,9 +194,14 @@ def unpack(z, name, path):
                     except OSError: pass
             t = threading.Thread(target=feed); t.start(); src = p.stdout
         else: src = i
-        while (b := src.read(4 << 20)): o.seek(len(b), 1) if not any(b) else o.write(b)
+        try:
+            while (b := src.read(4 << 20)): o.seek(len(b), 1) if not any(b) else o.write(b)
+        except Exception as e:
+            if p or type(e).__name__ != 'ZstdError': raise
+            raise Stop('%s: the zip is damaged' % name)
         o.truncate()
-        if name.endswith('.zst'):
+        if name.endswith('.zst') and not p and check_end not in (None, o.tell()): raise Stop('%s: the zip is damaged' % name)
+        if p:
             t.join()
             if p.wait(): raise Stop('%s: the zip is damaged' % name)
 
@@ -317,6 +333,14 @@ class Phone:
         if roms[rom] == 'active': raise Stop('ROM %d is active: switch to another ROM first' % rom)
         if roms[rom] == 'incomplete': raise Stop('ROM %d has missing partitions' % rom)
         return roms[rom]
+    def raw(s):
+        here = os.path.dirname(os.path.abspath(__file__)); py = os.path.join(here, '..', '.venv', 'bin', 'python')
+        return os.environ.get('MORPHEUS_FBFETCH', '').split() or ([py, '-I'] if os.path.exists(py) else [sys.executable]) + [os.path.join(here, 'fbfetch.py')]
+    def check_reader(s):
+        """before anything is written: does reading back work on this PC?"""
+        r = subprocess.run(s.raw() + ['--cmd', 'getvar:product'], capture_output=True, text=True)
+        if r.returncode or PRODUCT not in r.stdout.lower():
+            raise Stop('the USB reader (fbfetch.py) does not work on this PC: %s\nInstall its packages: pip install pyusb libusb-package' % ((r.stderr or r.stdout).strip().splitlines() or ['?'])[-1])
     def fetch(s, part, path, size=None):
         """whole partition, or its first `size` bytes. lk publishes sizes for a few partitions only and the fastboot program
         refuses the others, so those go through fbfetch.py (needs pyusb), as do parts of a partition"""
@@ -330,10 +354,8 @@ class Phone:
                     if not size: raise
                     break
                 if i == 2: raise
-        here = os.path.dirname(os.path.abspath(__file__)); py = os.path.join(here, '..', '.venv', 'bin', 'python')
-        raw = os.environ.get('MORPHEUS_FBFETCH', '').split() or [py if os.path.exists(py) else sys.executable, '-I', os.path.join(here, 'fbfetch.py')]
         for i in range(3):
-            r = subprocess.run(raw + [part, '0', str(size), path], capture_output=True, text=True)
+            r = subprocess.run(s.raw() + [part, '0', str(size), path], capture_output=True, text=True)
             if not r.returncode and os.path.exists(path) and os.path.getsize(path) == size: return
         raise Stop('reading %s failed: %s' % (part, ((r.stderr or r.stdout).strip().splitlines() or ['?'])[-1]))
     def flash(s, rom, part, path): s.run('flash', target(rom, part), path, show=True)
@@ -378,7 +400,9 @@ def main():
     work = None
     try:
         ph = Phone(o.serial)
-        if not o.prepare_only: ph.check(o.rom)      # before the long unpacking
+        if not o.prepare_only:                      # before the long unpacking
+            if not shutil.which('fastboot'): raise Stop('fastboot was not found: install the Android platform-tools and add their folder to PATH')
+            ph.check(o.rom); ph.check_reader()
         work = o.work or tempfile.mkdtemp(prefix='morpheus-rom-', dir=os.path.dirname(os.path.abspath(o.zip))); os.makedirs(work, exist_ok=True)
         if shutil.disk_usage(work).free < 2*SUPER_SIZE + (1 << 30): print('NOTE: little free space on this disk, up to 21 GB may be needed')
         out, skip, fw = prepare(o.zip, work); miss = [n for n in BORROW if n not in out]
