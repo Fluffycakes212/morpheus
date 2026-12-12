@@ -57,6 +57,15 @@ From [Releases](https://github.com/Fluffycakes212/morpheus/releases/latest):
 
 Check the image against `SHA256SUMS` before flashing. Version names: 1.0 = v19, 1.1 = v20, 2.0 = v21 (not released).
 
+## Feedback and bugs
+This is a small solo project, so it would be a big help if you could give feedback or help me find and fix bugs.
+
+- **Found a bug or have an idea?** [Open an issue](https://github.com/Fluffycakes212/morpheus/issues).
+- **Please include:** your phone model, your ROM, the Morpheus version, what you did, and a screenshot or the full error text.
+- **Tried it and it works?** Tell me that too, especially on Windows, which is not tested yet.
+
+Hide your serial number and IMEI in screenshots.
+
 ## Tested on
 | | |
 |---|---|
@@ -86,7 +95,7 @@ Check the image against `SHA256SUMS` before flashing. Version names: 1.0 = v19, 
 > **Status:** this is an early release, so don't expect it to be perfect. Everything seems to work on my phone so far. I'm now
 > restructuring this page and the instructions to make them more user-friendly, and I plan to port Morpheus to other devices soon.
 >
-> This is my first ever project, so please go easy on me. I'm still learning, and feedback and bug reports are always welcome.
+> This is my first ever project, so please go easy on me. I'm still learning, and every bit of [feedback](#feedback-and-bugs) helps.
 >
 > I'm just sharing quality-of-life mods. Enjoy! UwU 😊
 
