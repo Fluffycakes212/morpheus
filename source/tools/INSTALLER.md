@@ -50,5 +50,5 @@ Main's `userdata` and `metadata` are never written. If it stops half way, Main c
 | `--prepare-only` | only unpack and check the zip, no phone needed |
 
 For an extra ROM it writes only the `rN_...` partitions; for Main only `super` and the boot partitions of slot a. Never lk, preloader,
-modem or other firmware: changes a ROM zip brings there do not take effect (list in the main README). If it stops half way, run it again: that ROM
+modem or other firmware: changes a ROM zip brings there do not take effect (list: [For developers](https://github.com/Fluffycakes212/morpheus/blob/main/docs/developers.md)). If it stops half way, run it again: that ROM
 can't start until the last step is done. Then restart and choose the ROM under Select ROM.
