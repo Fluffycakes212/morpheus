@@ -25,17 +25,15 @@ before flashing.
 > [!NOTE]
 > **From the developer**
 >
-> This came from boredom and a lot of custom ROM testing. I got tired of wiping my data each time, so I built this. It has multiple
-> ROMs so you can backtrack what you did without the need to format data.
+> This came from boredom and a lot of custom ROM testing. I got tired of wiping my data each time, so I built this. With multiple
+> ROMs, you can go back to what you had before without formatting your data.
 >
-> Don't rely on knowledge being spoon-fed to you.
+> Please take your time and read the guide before you flash. Try to understand what each command does instead of only copying and
+> pasting it, because a wrong step can brick your phone, and that part is your responsibility.
 >
-> If something seems confusing or likely to brick your phone, remember that it is your responsibility to learn and understand it, not
-> simply to copy and paste commands. **READ IT.**
+> Still stuck after reading? That's okay, just ask and include a screenshot of the error.
 >
-> A lot of people use their mouths instead of their brains. Remember that, and don't be like them.
->
-> I'm just sharing quality-of-life mods.
+> I'm just sharing quality-of-life mods. Enjoy!
 
 ## Tested on
 | | |
