@@ -100,6 +100,20 @@ machine: only the running ROM's partitions carry the normal names (`boot_a`, `su
 > **The first split ERASES all apps, photos and files of your main ROM.** Back them up to a PC first. Splitting again later
 > erases them again. Switching between ROMs does not erase anything.
 
+How a start works:
+
+```mermaid
+flowchart TD
+    A[Power on] --> B[Preloader]
+    B --> C["lk with Morpheus<br/>checks the partition table"]
+    C --> D{"Boot menu:<br/>which ROM?"}
+    D -- Active ROM --> E["Load boot_a, super, userdata<br/>(they belong to the active ROM)"]
+    E --> F[Android starts]
+    D -- Another ROM --> G["Swap the partition names<br/>(no data is moved)"]
+    G --> H[Restart]
+    H --> B
+```
+
 - **How many:** your main ROM + up to 6 more. Main keeps at least 50 GB, every extra ROM needs about 30.4 GB (10.4 GB system +
   20 GB data), so on a 256 GB phone 1 or 2 extra ROMs are comfortable.
 - **Split** (once, on the phone): Select ROM > ROM storage > Split storage. Needs a FAT32 microSD card (the old partition table
