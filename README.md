@@ -28,6 +28,9 @@ before flashing.
 > This came from boredom and a lot of custom ROM testing. I got tired of wiping my data each time, so I built this. With multiple
 > ROMs, you can go back to what you had before without formatting your data.
 >
+> I know this page is not very user-friendly. Most of the information here is for custom ROM developers, so they know how it works. If
+> you only want to use it, go straight to [How to add a ROM](#how-to-add-a-rom).
+>
 > Please take your time and read the guide before you flash. Try to understand what each command does instead of only copying and
 > pasting it, because a wrong step can brick your phone, and that part is your responsibility.
 >
