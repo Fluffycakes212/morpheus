@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""morpheus-install: put a ROM zip into an extra ROM of a phone with Morpheus multi-boot (v21+).
+"""morpheus-install: put a ROM zip into an extra ROM of a phone with Morpheus multi-boot (2.0 or newer).
 
   morpheus_install.py ROM.zip                 prepare the images and flash them into ROM 2 (asks before writing)
   morpheus_install.py ROM.zip --rom 3         ... into ROM 3
@@ -11,7 +11,7 @@ Only these partitions are ever written, always under the name r<N>_...: boot ini
 vbmeta_system vbmeta_vendor super (metadata and userdata are cleared). lk, preloader, modem, tee, logo and everything
 else in the zip is listed as skipped. Zips: full OTA (payload.bin), a package of *.img files with super.img, or a recovery
 zip with system.img.zst, vendor.img.zst ... (its script is never run; a missing dtbo / vbmeta is copied from the running ROM).
-Python 3.8+, no extra modules; needs fastboot, and zstd for .zst files. Design: docs/MULTIBOOT.md"""
+Python 3.8+ with pyusb (pip install pyusb) to read partitions back, fastboot, and zstd for .zst files. Design: docs/MULTIBOOT.md"""
 import threading, sys, os, struct, hashlib, zipfile, bz2, lzma, argparse, subprocess, shutil, re, tempfile
 
 BOOT = ['init_boot', 'vendor_boot', 'dtbo', 'vbmeta', 'vbmeta_system', 'vbmeta_vendor', 'boot']     # boot last: it marks the ROM as installed
@@ -310,7 +310,7 @@ class Phone:
         if PRODUCT not in pr.lower(): raise Stop('this is not an X6833B: ' + pr.splitlines()[0])
         if 'current-slot: a' not in s.run('getvar', 'current-slot'): raise Stop('the phone must run from slot a')
         try: l = s.run('oem', 'rom', 'list')
-        except Stop: raise Stop('this Morpheus has no multi-boot (v21 or newer is needed)')
+        except Stop: raise Stop('this Morpheus has no multi-boot (2.0 or newer is needed)')
         roms = {int(m.group(1)): m.group(2) for m in re.finditer(r'(\d): (?:Main|ROM \d), (\w+)', l)}
         if 'tables: ok' not in l: raise Stop('the partition table needs a repair: restart the phone once')
         if rom not in roms: raise Stop('there is no ROM %d on the phone: make it in Morpheus (Select ROM > ROM storage)' % rom)
