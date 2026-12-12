@@ -34,6 +34,8 @@ before flashing.
 > simply to copy and paste commands. **READ IT.**
 >
 > A lot of people use their mouths instead of their brains. Remember that, and don't be like them.
+>
+> I'm just sharing quality-of-life mods.
 
 ## Tested on
 | | |
