@@ -31,6 +31,10 @@ before flashing.
 > Please take your time and read the guide before you flash. Try to understand what each command does instead of only copying and
 > pasting it, because a wrong step can brick your phone, and that part is your responsibility.
 >
+> Just curious? If your X6833B is already on Fenrir, you can flash `morpheus-2.1-x6833b.bin` just to see what it looks like and
+> familiarize yourself with the menus. Back up your current lk first (see [Install](#install)). Your ROM and data stay as they are, as
+> long as you don't confirm a split, restore or delete. To go back, flash your lk backup.
+>
 > Still stuck after reading? That's okay, just ask and include a screenshot of the error.
 >
 > I'm just sharing quality-of-life mods. Enjoy!
