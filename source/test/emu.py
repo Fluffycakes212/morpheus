@@ -68,6 +68,7 @@ def run(keys, reason=0, exp=None, mv=3921, charger=False, suffix=b'_a', entry=DE
     parts = parts or {}
     DEVS = 0xffff00005f000000
     mu.mem_map(DEVS, 0x10000)
+    mu.mem_map((0xd1d1000 + 0x4000000 - 0x40) & ~0xfff, 0x1000)   # v20: vb_start clears the trailer at the end of the (fake) download buffer
     pnames = {}
     for i, (n, d) in enumerate(parts.items()):
         h = DEVS + 0x100*(i + 1); pnames[h] = n; mu.mem_write(h + 0x20, struct.pack('<Q', len(d)))

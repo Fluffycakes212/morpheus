@@ -157,6 +157,17 @@ cave2 0x1880.. (1,581 of 2,944 B, ~1.36 KB free, executable), rodata end padding
 - Phone: backups == `fastboot fetch` hashes; 22-partition backup from the menu (592 MB); restore test passed
   (boot/vendor_boot a+b overwritten with random data, restored from the menu, Android booted, sha256 == originals).
 
+### v20-font8: vendor_boot from RAM (`build/add_vendorboot.py`; sha 7c14c344…)
+- load_vfy_boot's avb loop handles "vendor_boot" at 0x4d174 (`mov x0,x28; bl 0x9a20; str x28,[sp,#8]` -> 0xa440's 2nd
+  arg), the twin of the "boot" site 0x4d118. lk copies ALL vendor ramdisks (0xa0b0/0xa1d8) then the boot ramdisk every boot;
+  recovery vs normal is only `androidboot.force_normal_boot=1` (0xc988/0xca00), left out when boot mode [0x1131f0] == 2.
+  A/B (suffix byte != 0, 0xccc4) uses load_vfy_boot(0) in recovery mode too.
+- **lk frees the boot and vendor_boot buffers** after loading (0xc514 free(0x9c88()), 0xc528 free(0x9d00())): an override
+  must be a real malloc block (fastboot boot's image is the download buffer's base, so it is).
+- The fastboot variable list is freed at fastboot exit (0x4d00), so it cannot carry state into the boot. No spare global
+  was found (the removed OEM handlers used none of their own): state is a trailer in the download buffer's last 64 B.
+- PC fastboot wraps any non-`ANDROID!` file given to `fastboot boot` in a new boot image: use `fastboot stage`.
+
 ## eFuses (checked 2026-12-11)
 - **Transsion "TRAN Blowing"** 0x311a8 (called once per boot from 0xd0b8, removed in v16): 0x317f0 reads the
   `tran_devctrl` block in proinfo at offset 0x220000 (512 B; magic 0x0d7a5525 + checksum 0x31304). If the magic

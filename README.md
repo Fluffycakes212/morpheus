@@ -1,7 +1,11 @@
 # Morpheus for the Infinix Note 30 (X6833B)
 
-Morpheus is a boot manager and SD card backup tool built into the Fenrir lk (the bootloader).
-It is an lk file, not a ROM: Android and its data stay as they are.
+Morpheus is a boot manager and SD card backup tool built into the Fenrir lk (the bootloader). Think of it as the
+phone's BIOS / UEFI: it runs before Android or any recovery and starts everything else. It is an lk file, not a ROM:
+Android and its data stay as they are. Because it starts Android and every recovery, a broken lk means no menu, no
+fastboot and no recovery. The phone can still be brought back by reflashing a working lk from download mode
+(BootROM / preloader) with a PC tool such as antumbra or mtkclient and the right DA file, so keep a backup of your lk
+before flashing.
 
 > [!CAUTION]
 > **NOBODY IS RESPONSIBLE FOR BRICKED DEVICES.** Morpheus replaces your phone's bootloader (lk). If something goes
@@ -41,17 +45,43 @@ the phone already runs Fenrir:
 - Restore from any backup: the backup is checked before anything is written, then read back after writing. super is
   always restored with metadata and vbmeta; radio/IMEI partitions only onto the phone they came from.
 - Delete old backups from the menu.
-- Extra fastboot commands: `fastboot boot`, `fastboot fetch`, `fastboot oem sd ...` (info, backup, list, restore, delete).
+- Boot a vendor_boot from RAM without flashing it (v20): start a recovery, or Android with a different vendor_boot.
+- Extra fastboot commands (see the table below).
 - The lk never burns the BootROM-disable eFuse.
 - Tested on the phone: boot and vendor_boot on both slots overwritten with random data, restored from the card
   in the menu, Android booted, checksums equal to the originals.
 
-### Works without a custom recovery
+### How is it different from a recovery?
 - Morpheus is part of the bootloader, so it starts before Android and before any recovery. The boot menu, fastboot
   and SD backup/restore keep working even if the recovery is missing or broken.
-- If your custom ROM doesn't allow a custom recovery to be flashed (or overwrites it), you can still use one without
-  flashing it: pick **Fastboot** in the menu, then run `fastboot boot <recovery>.img` on the PC. The recovery starts
-  from RAM once; nothing on the phone is changed. The image must be a boot image with header v3 or v4.
+- **Use a recovery without flashing it:** on this phone the recovery lives inside **vendor_boot**. If your custom ROM
+  doesn't allow a custom recovery to be flashed (or overwrites it), pick **Fastboot** in the menu, then on the PC:
+
+      fastboot stage vendor_boot.img
+      fastboot oem vendor_boot
+      fastboot oem recovery
+
+  The recovery starts from RAM once; nothing on the phone is changed. A restart goes back to your flashed vendor_boot.
+  Use `fastboot continue` instead of `oem recovery` to start Android with that vendor_boot.
+- **Try a custom kernel without flashing it:** `fastboot boot boot.img` starts Android with that kernel from RAM, once.
+  If it doesn't boot, just restart: the phone goes back to its own kernel. This also works after `fastboot oem vendor_boot`
+  (both from RAM).
+- Images must have header v3 or v4 (boot: `ANDROID!`, vendor_boot: `VNDRBOOT`).
+
+### Fastboot commands
+Added or fixed by Morpheus (the normal ones such as `flash`, `getvar`, `reboot` work as before):
+
+| Command | What it does |
+|---|---|
+| `fastboot boot boot.img` | Starts Android with that boot image from RAM, once (header v3/v4). Nothing is flashed |
+| `fastboot continue` | Leaves fastboot and boots normally (fixed: stock lk crashed here) |
+| `fastboot fetch <partition> <file>` | Reads a partition back to the PC (needs a recent fastboot) |
+| `fastboot stage vendor_boot.img` + `fastboot oem vendor_boot` | Keeps that vendor_boot in RAM for the next boot only |
+| `fastboot oem recovery` | Boots recovery (from the staged vendor_boot if `oem vendor_boot` was run) |
+
+Additional commands (SD card backup, restore and delete: `fastboot oem sd ...`) are listed in
+[source/docs/DESIGN.md](source/docs/DESIGN.md) (section "External storage"),
+or on the phone with `fastboot oem sd help`.
 
 ### Not a feature yet: dual boot
 Dual booting is **not** supported yet. The lk image is too small to hold it next to the current features, and it
@@ -62,8 +92,8 @@ From [Releases](https://github.com/Fluffycakes212/morpheus/releases/latest):
 
 | File | What |
 |---|---|
-| `x6833b-fenrir-morpheus-v19-font8.bin` | Current version: several backups on the card, restore from any of them, delete old ones |
-| `morpheus-v19-source.zip` | Source code and build script |
+| `x6833b-fenrir-morpheus-v20-font8.bin` | Current version: v19 + vendor_boot / recovery from RAM |
+| `morpheus-v20-source.zip` | Source code and build script |
 
 Check the image against `SHA256SUMS` before flashing.
 
@@ -74,7 +104,7 @@ Check the image against `SHA256SUMS` before flashing.
 | `LICENSE` | AGPL-3.0 |
 | `1_…png` to `6_…png` | The screens (1080x2460) |
 | `CHANGELOG.md` | Versions |
-| `SHA256SUMS` | Checksum of the v19 lk image |
+| `SHA256SUMS` | Checksum of the v20 lk image |
 
 ## Build
 Morpheus is a patch set on top of the Fenrir lk, which is not included here.
@@ -91,7 +121,7 @@ does not boot, so have a working BootROM rollback (mtkclient / antumbra) first.
 
 ## Install
     adb reboot bootloader
-    fastboot flash lk_a x6833b-fenrir-morpheus-v19-font8.bin
+    fastboot flash lk_a x6833b-fenrir-morpheus-v20-font8.bin
     fastboot reboot
 
 Keep a copy of your current lk first. Never flash a stock lk or a stock OTA over it.

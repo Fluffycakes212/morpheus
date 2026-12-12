@@ -9,7 +9,7 @@ checks its SHA-256, patches it and recomputes the lk hash in cert2.
 
 - `x6833b-fenrir.bin`: the Fenrir lk (sha256 b36e49a8...), not included: get it from the Fenrir post.
 - Android clang r416183b for the SD card code (`CLANG_DIR=/path/to/clang-r416183b/bin`).
-- The result must equal `x6833b-fenrir-morpheus-v19-font8.bin`; build.sh checks it.
+- The result must equal `x6833b-fenrir-morpheus-v20-font8.bin`; build.sh checks it.
 - `--test` also runs the unit tests and the screen emulator (needs `dosfstools`).
 
 ## Porting to another phone

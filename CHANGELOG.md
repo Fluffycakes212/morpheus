@@ -10,5 +10,6 @@
 | v17 | 6 unused OEM commands removed for space |
 | v18 | microSD card in lk, storage-code loader |
 | v19 (single backup) | External storage: device list, SD card screen, backup, restore |
-| v19 (current) | Several backups on the card, choose one to restore, delete old ones |
+| v19 | Several backups on the card, choose one to restore, delete old ones |
 | v19 source (2026-12-11) | Same image; phone-specific addresses moved into one device folder for porting, tests, emulator, docs, AGPL-3.0 license |
+| v20 (current, 2026-12-12) | vendor_boot from RAM: `fastboot stage` + `fastboot oem vendor_boot`, then `fastboot oem recovery` (recovery from RAM), `fastboot continue` or `fastboot boot boot.img`. Nothing is written to the phone. Tested: a ROM recovery and Android both started with a vendor_boot from RAM |

@@ -15,6 +15,7 @@ LK_SIZE = 0xe0ec8                          # lk section size (header +0x4)
 CERT2_MIN, CERT2_MAX = 0xe10d0, 0xe1fd0    # file range where cert2 stores sha256(lk body padded to 16 B)
 VA = 0xffff000050f00000                    # lk runtime base (offset 0 = this VA)
 TEXT_END = 0x8d000                         # end of executable lk text
+LK_ARENA_SIZE = 0x12000000                 # lk's DRAM arena (heap) from VA, initial mappings table 0xc1000
 BASE_SHA = "b36e49a8"                      # the stock Fenrir lk the chain starts from
 
 # expected input sha256 prefix of each builder (the chain: base -> v6 -> v8 -> v11 -> v15 -> v16 -> v17 -> v18/v19)
@@ -26,6 +27,7 @@ IN_NOBLOW = {"1fc20679": "v15", "a82c2c4a": "v15-font8", "77602eb6": "v15s-font8
 IN_FREESPACE = {"edb7cdd7": "v16-font8", "55040578": "v16s-font8"}
 IN_SDCARD = {"ce2395e9": "v17-font8"}
 IN_SDCARD_STORAGE = {"a1254b37": "v17s-font8"}
+IN_VENDORBOOT = {"c473eb43": "v19-font8"}                                # add_vendorboot.py
 
 # ---------------- lk functions ----------------
 DETECT_KEY = 0x1cb30        # detect_key(k): 0 VOL up, 1 VOL down, 2 POWER; nonzero = held
@@ -97,6 +99,7 @@ FB_VARLIST = 0x112060       # variable list head: node {next, name, value}
 FB_DL_BASE = 0x112070       # 64 MB download buffer
 FB_DL_MAX = 0x112078        # download max (fastboot boot keeps its pending flag here)
 FB_DL_SIZE = 0x1120b0       # last download size
+BOOT_MODE = 0x1131f0        # boot mode byte (getter 0xa4d8): 2 recovery, 0x63 fastboot
 USB_IN_EP = 0x1122b8        # fastboot IN endpoint struct ptr (+0x2d zlp flag, +0x1c ep number)
 USB_QCR2 = 0xffff000011200808   # USB QMU QCR2 (VA): TX ZLP hardware-mode bits 0x1000000 << (ep-1)
 OEM_TABLE, OEM_ENTRIES = 0xc0740, 13   # {u64 flags, name VA, handler VA}, stride 0x18
@@ -117,6 +120,7 @@ HOOK_FB_REGISTER = 0x58bc   # `bl FB_REGISTER` (set_active) in fastboot init
 HOOK_FB_FREE = 0x5c3c       # `bl FREE` of the download buffer
 HOOK_AVB_LOAD = 0x4d118     # `mov x0, x28` in load_vfy_boot
 HOOK_MODEM = 0x58e4         # `bl APP_LOAD_MODEM` in fastboot setup
+HOOK_AVB_VENDOR = 0x4d174   # `mov x0, x28` in load_vfy_boot for avb's "vendor_boot" entry (v20)
 HOOK_FB_LOGO = 0x57cc       # `bl FB_LOGO`
 HOOK_FB_START = 0x5c34      # `bl FB_START`
 H_CMD, H_OKAY, H_FAIL, H_UNK = 0x549c, 0x504c, 0x5020, 0x53fc   # command call / okay / fail / unknown printf
@@ -154,6 +158,10 @@ FREESPACE_STUB = 0x5f70
 SD_CODE = [(0x1eb0, 0x2400), (0x5f90, 0x6298), (0x668b8, 0x669e0), (0x639b8, 0x63aac), (0x311a8, 0x31280),
            (0x8cfc0, 0x8d000), (0xfb4, 0xff0), (0x4ccdc, 0x4cd04), (0x3b430, 0x3b43c), (0xcf4, 0xd00)]
 SD_RODATA = (0xc0b60, 0xc1000)
+# v20: vendor_boot from RAM (add_vendorboot.py): code after the SD layer's piece in the freed OEM handlers,
+# command names after the SD layer's rodata
+VB_CODE = (0x5fe0, 0x6298)
+VB_NAMES = (0xc0c60, 0xc0e00)   # command names (32 B) + messages
 OVL_OFF, OVL_VA, OVL_MAX = 0x300000, 0xffff00004e000000, 0x40000   # storage code: lk partition offset, VA, max size
 IO_PAGES = [0x10000000, 0x10001000, 0x10005000, 0x11240000, 0x11d40000, 0x11ea0000, 0x11ef0000]  # emulator: SD regs
 SD_CARD_DETECT = (0x10005200, 7)           # GPIO data-in register, bit (also in board.h)
