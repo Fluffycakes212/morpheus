@@ -2,10 +2,13 @@
 # video/keys/battery/boot-reason routines faked, checks where each key sequence ends up, and compares the
 # drawn frames pixel for pixel with design/morpheus_preview.py. PNGs go to test/out/.
 # Usage: test/emu.py <image> [case-substring]  (cases run in parallel; slow: the framebuffer is filled pixel by pixel)
+import tempfile as _tf, atexit as _ae, shutil as _su, os as _os
+_tf.tempdir = _tf.mkdtemp(prefix='morpheus-run-')     # every temporary file of this run; removed at exit (KEEP=1 keeps it)
+if not _os.environ.get('KEEP'): _ae.register(_su.rmtree, _tf.tempdir, True)
 import sys, struct, os, re
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'out'); os.makedirs(OUT, exist_ok=True)
-sys.path.insert(0, os.path.join(HERE, '..', 'design'))
+sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'design'))
 sys.path.insert(0, os.path.join(HERE, '..', 'build'))
 import device as DEV                                  # build/devices/<MORPHEUS_DEVICE>/device.py
 import numpy as np
@@ -49,7 +52,8 @@ def fat32_card(free_clusters=950000):
     return {0: bytes(mbr), lba: bytes(bs), lba + 1: bytes(fi)}
 
 def run(keys, reason=0, exp=None, mv=3921, charger=False, suffix=b'_a', entry=DEV.HOOK_MENU, fbvars=None, display=True,
-        ms_tick=20, fbsession=None, card=None, keyq=None, parts=None, serial='0123456789ABCDEF'):
+        ms_tick=20, fbsession=None, card=None, keyq=None, parts=None, serial='0123456789ABCDEF',
+        disk=None):
     """card: None = slot empty, else {sector: bytes} (a FAT32 card from fat32_card()).
     keyq: key list instead of `keys` (each key held for 3 polls, then 6 idle polls): the SD code's udelays would
     move a tick-based schedule."""
@@ -66,10 +70,15 @@ def run(keys, reason=0, exp=None, mv=3921, charger=False, suffix=b'_a', entry=DE
         import mmap
         fh = open(card, 'r+b'); cardf = mmap.mmap(fh.fileno(), 0)
     parts = parts or {}
+    if disk is None and _L.MULTI:
+        from fakedisk import Disk; disk = Disk()
     DEVS = 0xffff00005f000000
     mu.mem_map(DEVS, 0x10000)
     mu.mem_map((0xd1d1000 + 0x4000000 - 0x40) & ~0xfff, 0x1000)   # v20: vb_start clears the trailer at the end of the (fake) download buffer
-    pnames = {}
+    pnames = {}; DISKH = DEVS + 0xf000
+    if disk is not None:
+        from fakedisk import NB, BS
+        mu.mem_write(DISKH + 0x20, struct.pack('<QQ', NB*BS, BS)); mu.mem_write(DISKH + 0x38, struct.pack('<I', NB))
     for i, (n, d) in enumerate(parts.items()):
         h = DEVS + 0x100*(i + 1); pnames[h] = n; mu.mem_write(h + 0x20, struct.pack('<Q', len(d)))
     mu.mem_map(FB, (W*H*BPP + 0xfff) & ~0xfff); mu.mem_map(STACK - 0x100000, 0x100000)
@@ -122,10 +131,14 @@ def run(keys, reason=0, exp=None, mv=3921, charger=False, suffix=b'_a', entry=DE
         k = R(UC_ARM64_REG_X0) & 0xffffffff
         if keyq is None: ret(1 if keys.get(st['tick']) == k else 0); return
         if st['gap']: st['gap'] -= 1; ret(0); return
-        if st['q'] and st['q'][0] == k:
+        key, need = st['q'][0] if st['q'] and isinstance(st['q'][0], tuple) else (st['q'][0] if st['q'] else None, 3)
+        if key == k:
             st['hold'] += 1
-            if st['hold'] >= 3: st['q'].pop(0); st['hold'] = 0; st['gap'] = 6
+            if st['hold'] >= need: st['q'].pop(0); st['hold'] = 0; st['gap'] = 6
             ret(1); return
+        if not st['q']:                 # no keys left and nothing happens: the key list of the case is wrong
+            st['idle'] = st.get('idle', 0) + 1
+            if st['idle'] > 3000: stop('IDLE'); return
         ret(0)
     # ---- SD card + storage code fakes (as test/test_sdcard.py) ----
     X = lambda n: R(getattr(arm64_const, 'UC_ARM64_REG_X%d' % n))
@@ -142,7 +155,9 @@ def run(keys, reason=0, exp=None, mv=3921, charger=False, suffix=b'_a', entry=DE
         mu.mem_write(X(1) + 8, struct.pack('<II', len(cardf) // 512 if cardf else SDBLK, 512))
         mu.mem_write(X(1) + 0x1c, struct.pack('<I', 0xaaaa)); ret(0)
     def bio_register(): st['devs'].append(cstr(X(0)).decode()); ret(0x5100)
-    def bio_open(): ret(0x5100 if cstr(X(0)).decode() in st['devs'] else 0)
+    def bio_open():
+        if disk is not None and cstr(X(0)) == b'bootdevice': ret(DISKH); return
+        ret(0x5100 if cstr(X(0)).decode() in st['devs'] else 0)
     def bio_open_label():
         n = cstr(X(0))
         if n == b'lk' + suffix: ret(0x5000); return
@@ -150,6 +165,7 @@ def run(keys, reason=0, exp=None, mv=3921, charger=False, suffix=b'_a', entry=DE
     def bio_read():
         dev, buf, off, n = X(0), X(1), X(2), X(3)
         if dev == 0x5000: data = img[off:off + n].ljust(n, b'\0')
+        elif dev == DISKH: data = disk.read(off, n)
         elif dev in pnames: data = bytes(parts[pnames[dev]][off:off + n])
         elif cardf is not None: data = cardf[off:off + n]
         else:
@@ -163,7 +179,8 @@ def run(keys, reason=0, exp=None, mv=3921, charger=False, suffix=b'_a', entry=DE
     def bio_write():
         dev, buf, off, n = X(0), X(1), X(2), X(3)
         data = bytes(mu.mem_read(buf, n))
-        if dev in pnames: parts[pnames[dev]][off:off + n] = data
+        if dev == DISKH: disk.write(off, data)
+        elif dev in pnames: parts[pnames[dev]][off:off + n] = data
         elif cardf is not None: cardf[off:off + n] = data
         else: ret(-1); return
         ret(n)
@@ -277,6 +294,7 @@ def rgb(fr):
 def _rgb(fr): return np.frombuffer(fr, np.uint8).reshape(H, W, 4)[:, :, [2, 1, 0]]
 
 U, D, P = 0, 1, 2
+import morpheus_layout as _L
 def seq(*k): return {5 + 15*i: key for i, key in enumerate(k)}
 ST = 'stop'
 # fastboot session for the LOG test: (kind, command, handler result); more lines than the LOG holds -> scrolls
@@ -351,6 +369,79 @@ if _L.STORAGE:   # storage builds: "External storage" item (5), card probe, devi
          keyq=[D, D, D, D, D, P, P, P, U, P, P, D, D, D, P, D, D, P, D, P]), ('NORMAL', 1), 'backup'),
     ]
 
+if _L.MULTI:     # multi-boot builds: "Select ROM" is item 1, everything from Recovery on moves down by one
+    def _shift(c):
+        name, keys, kw, want, cmps = c
+        if keys and kw.get('entry') is None and not kw.get('fbsession'):
+            ks = sorted(keys.items())
+            if ks[0][1] == D: keys = dict([(5, D)] + [(t + 15, k) for t, k in ks])
+        if kw.get('keyq') and kw['keyq'][0] == D: kw = dict(kw, keyq=[D] + kw['keyq'])
+        if isinstance(cmps, list):
+            up = lambda d: {k: v + 1 if k in ('sel', 'act') and v else v for k, v in d.items()} if isinstance(d, dict) else d
+            cmps = [(i, up(d)) for i, d in cmps]
+        return name, keys, kw, want, cmps
+    CASES = [_shift(c) for c in CASES]
+    CASES += [("multiboot: " + n, None, {}, None, 'multi') for n in
+              ('split and back', 'switch, add, delete', 'refusals', 'damaged tables')]
+
+def multi_flow(name):
+    """The ROM screens on a copy of the phone's real partition table; each restart = a new run on the same disk."""
+    import tempfile, time; sys.path.insert(0, HERE); import fatread
+    from fakedisk import Disk, NB, BS, Z, kernel, preloader
+    msg, ok = [], True; d = tempfile.mkdtemp(prefix='morpheus-emu-'); card = os.path.join(d, 'card.img'); mkfs_card(card, 100)
+    RB = ('HALT', 1, 1); out = None
+    def go(tag, dk, keyq, want, **kw):
+        nonlocal ok, out
+        dk.log = []; out, fr, regs, col = run({}, keyq=list(keyq), disk=dk, **kw)
+        for k in [k for k in fr if isinstance(k, int)]: Image.fromarray(rgb(fr[k][0])).save(os.path.join(OUT, 'multi_%s_f%02d.png' % (tag, k)))
+        good = out == want and (regs or out[0] == 'HALT') and (out[0] == 'HALT' or col == (0x123456, 0x654321)); ok &= good
+        msg.append('%s %s' % (tag, 'ok' if good else 'BAD %s regs %s' % (out, regs))); return fr
+    def t(what, c):
+        nonlocal ok; ok &= bool(c)
+        if not c: msg.append('NOT: ' + what)
+    def menu(fr, i, **pk):
+        import morpheus_preview as MP
+        pk.setdefault('reason', tbl_name(DEV.BR_TBL, 13, 0) or '?'); t('menu frame == preview %s' % pk, not np.any(rgb(fr[i][0]) != MP.render(**pk).im))
+    def fill(dk, n):
+        tb = dk.table()
+        for b, m, o in (('boot', b'ANDROID!', 0), ('vendor_boot', b'VNDRBOOT', 0), ('super', b'gDla', 1), ('userdata', b'x', 0)): dk.put(tb['r%d_%s' % (n, b)][0] + o, m.ljust(BS, b'\x22'))
+    sys.path.insert(0, os.path.join(HERE, '..', 'build'))
+    orig = Disk(); SEL = [D, P]; STO = SEL + [U, U, P]          # Select ROM; -> ROM storage
+    def split(dk, **kw): return go('split', dk, STO + [P,  P, D, P,  P, U, P,  D, D, D, P, D, P], RB, card=card, **kw)
+    if 'split' in name:
+        dk = orig.copy()
+        fr = go('first', dk, SEL + [P, U, P, U, U, P], ('HALT', 2, 0)); menu(fr, 0, rom='Main', roms='1 installed'); t('nothing written', not dk.log)
+        split(dk); tb = dk.table()       # Main 150 -> 140 -> 150, then Split now
+        t('two ROMs, sound table, readers accept it', dk.sound() == '' and 'r3_userdata' in tb and 'r4_boot' not in tb and kernel(dk) and preloader(dk)[0])
+        t('Main 150 GB', abs((tb['userdata'][1] - tb['userdata'][0] + 1)*BS - 150e9) < 9e6)
+        f, _ = fatread.fat_files(card, 'MORPHEUS'); want = b''.join(orig.get(i) for i in range(34)) + b''.join(orig.get(NB - 9 + i) for i in range(9))
+        t('old table on the card', f and f.get('GPT01.BIN', {}).get('data') == want)
+        sub = card + '.p'; open(sub, 'wb').write(open(card, 'rb').read()[2048*512:]); t('fsck clean', fatread.fsck(sub)[0])
+        fr = go('after_split', dk, STO + [U, P, D, P, U, U, P], ('HALT', 2, 0)); t('looking changes nothing', not dk.log)
+        # hold VOL: Main from 150 down with repeats, 1 ROM, 20 GB empty
+        dk = orig.copy(); go('hold', dk, STO + [P, D, P, D, P, D, P, U, U, P, U, U, P, (D, 35), P, D, D, D, P, D, P], RB, card=card); tb = dk.table(); m = (tb['userdata'][1] - tb['userdata'][0] + 1)*BS
+        t('held key: Main got several steps smaller (%.0f GB)' % (m/1e9), 50e9 <= m < 141e9 and 'r3_boot' not in tb and dk.sound() == '')
+    elif 'switch' in name:
+        dk = orig.copy(); split(dk); fill(dk, 2); fill(dk, 3); two = dk.copy()
+        go('cancel', dk, SEL + [D, P, P, D, D, D, P, U, U, P], ('HALT', 2, 0)); t('Cancel writes nothing', not dk.log)
+        go('switch', dk, SEL + [D, P, D, P], RB); t('ROM 2 runs', dk.table()['userdata'] == two.table()['r2_userdata'] and dk.sound() == '')
+        fr = go('rom2', dk, [P], ('NORMAL', 1)); menu(fr, 0, rom='ROM 2', roms='3 installed')
+        go('delete', dk, STO + [P, P, D, P], RB); tb = dk.table()
+        t('ROM 3 deleted', dk.sound() == '' and not [n for n in tb if n[:3] == 'r3_'] and tb['userdata'] == two.table()['r2_userdata'])
+        go('add', dk, STO + [P, D, P], RB); t('ROM 3 added', dk.sound() == '' and dk.table()['r3_super'] == two.table()['r3_super'])
+        go('back', dk, SEL + [P, D, P], RB); t('Main runs again', dk.table()['userdata'] == two.table()['userdata'] and dk.sound() == '')
+    elif 'refusals' in name:
+        dk = orig.copy(); K = STO + [P, D, D, D, P]
+        fr = go('no_card', dk, K + [P, D, P, U, P, D, P, U, U, P], ('HALT', 2, 0)); t('no card: nothing written', not dk.log)
+        fr = go('low_batt', dk, K + [P, D, P, U, P, D, P, U, U, U, P], ('HALT', 2, 0), card=card, mv=3700); t('low battery: nothing written', not dk.log)
+        go('no_erase', dk, K + [P, D, P, U, P, D, P, U, U, U, P], ('HALT', 2, 0), card=card); t('Cancel: nothing written', not dk.log)
+    else:
+        for tag, l, kw in (('repair', 1, {}), ('repair_charger', 2, dict(charger=True, reason=0xdead))):
+            dk = orig.copy(); dk.put(l, b'\x55'*BS); go(tag, dk, [], RB, ms_tick=250, **kw); t(tag + ' repaired', dk.sound() == '' and dk.raw() == orig.raw())
+        dk = orig.copy(); dk.put(1, b'\x55'*BS); dk.put(NB - 1, Z)
+        fr = go('both_bad', dk, [P, D, P, P, U, U, P], ('HALT', 2, 0)); t('both bad: nothing written', not dk.log)
+    return ('PASS' if ok else 'FAIL'), name, out, 0, '; '.join(msg)
+
 def mkfs_card(path, mb=100):
     import subprocess
     with open(path, 'wb') as f: f.truncate(mb << 20)
@@ -385,14 +476,16 @@ def storage_flow(name, keys1, want1):
     msg.append('backup %s: %s, fsck %s, files %s' % ('ok' if good else 'BAD', out, 'clean' if fs_ok else fs_out,
                                                      sorted(files or {})))
     parts['nvram'][0:64] = bytes(64)
-    keys2 = [D, D, D, D, D, P, P, D, P, P, U, U, P, D, P, D, P, P, D, D, D, P, D, D, P, D, P]
+    if _L.MULTI: pre = [D]
+    else: pre = []
+    keys2 = pre + [D, D, D, D, D, P, P, D, P, P, U, U, P, D, P, D, P, P, D, D, D, P, D, D, P, D, P]
     out, frames, regs_ok, colors = run({}, card=card, parts=parts, keyq=keys2)
     for k in [k for k in frames if isinstance(k, int)]:
         Image.fromarray(rgb(frames[k][0])).save(os.path.join(OUT, 'flow_restore_f%02d.png' % k))
     good = out == want1 and regs_ok and all(bytes(parts[n]) == orig[n] for n in parts)
     ok &= good
     msg.append('restore nvram %s: %s' % ('ok' if good else 'BAD', out))
-    keys3 = [D, D, D, D, D, P, P, D, D, P, P, D, P, D, P, D, D, P, D, P]
+    keys3 = pre + [D, D, D, D, D, P, P, D, D, P, P, D, P, D, P, D, D, P, D, P]
     out, frames, regs_ok, colors = run({}, card=card, parts=parts, keyq=keys3)
     for k in [k for k in frames if isinstance(k, int)]:
         Image.fromarray(rgb(frames[k][0])).save(os.path.join(OUT, 'flow_delete_f%02d.png' % k))
@@ -407,6 +500,7 @@ def storage_flow(name, keys1, want1):
 def case(c):
     import morpheus_preview as MP, morpheus_layout as L
     name, keys, kw, want, cmps = c
+    if cmps == 'multi': return multi_flow(name)
     if cmps == 'backup': return storage_flow(name, kw['keyq'], want)
     if kw.get('fbvars') == 'sample': kw = dict(kw, fbvars=MP.FB_SAMPLE)
     out, frames, regs_ok, colors = run(keys or {}, **kw)

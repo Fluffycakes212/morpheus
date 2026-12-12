@@ -1,8 +1,8 @@
 # Morpheus for the Infinix Note 30 (X6833B)
 
-Morpheus is a boot manager and SD card backup tool built into the Fenrir lk (the bootloader). Think of it as the
+Morpheus is a boot manager, multi-boot system and SD card backup tool built into the Fenrir lk (the bootloader). Think of it as the
 phone's BIOS / UEFI: it runs before Android or any recovery and starts everything else. It is an lk file, not a ROM:
-Android and its data stay as they are. Because it starts Android and every recovery, a broken lk means no menu, no
+installing it leaves Android and its data as they are (only the optional multi-boot split erases data). Because it starts Android and every recovery, a broken lk means no menu, no
 fastboot and no recovery. The phone can still be brought back by reflashing a working lk from download mode
 (BootROM / preloader) with a PC tool such as antumbra or mtkclient and the right DA file, so keep a backup of your lk
 before flashing.
@@ -15,6 +15,11 @@ before flashing.
   <img src="1_boot_manager.png" width="250" alt="Boot manager">
   <img src="2_external_storage.png" width="250" alt="External storage">
   <img src="3_sd_card.png" width="250" alt="SD card">
+</p>
+<p align="center">
+  <img src="7_select_rom.png" width="250" alt="Select ROM">
+  <img src="8_split_storage.png" width="250" alt="Split storage">
+  <img src="9_switching_rom.png" width="250" alt="Switching ROM">
 </p>
 <p align="center">
   <img src="4_backup_pick.png" width="250" alt="Pick partitions to back up">
@@ -38,14 +43,15 @@ the phone already runs Fenrir:
   format only if it bootloops or asks for a password.
 
 ## Features
-- Boot manager on every start: Normal boot, Recovery, Fastboot, Reboot, Power off, 10 s auto boot.
+- **Multi-boot (experimental):** up to 7 ROMs, chosen in the boot menu (see below).
+- Boot manager on every start: Normal boot, Select ROM, Recovery, Fastboot, Reboot, Power off, 10 s auto boot.
 - External storage: SD card name, size, free space and % available (USB drives are not supported).
 - Back up partitions to a FAT32 microSD card (boot, init_boot, vendor_boot, dtbo, vbmeta, logo, super, metadata,
   radio/IMEI). Several backups on one card (MORPHEUS/BACKUP01, 02, ...). Every file is read back and checked with SHA-256.
 - Restore from any backup: the backup is checked before anything is written, then read back after writing. super is
   always restored with metadata and vbmeta; radio/IMEI partitions only onto the phone they came from.
 - Delete old backups from the menu.
-- Boot a vendor_boot from RAM without flashing it (v20): start a recovery, or Android with a different vendor_boot.
+- Boot a vendor_boot from RAM without flashing it: start a recovery, or Android with a different vendor_boot.
 - Extra fastboot commands (see the table below).
 - The lk never burns the BootROM-disable eFuse.
 - Tested on the phone: boot and vendor_boot on both slots overwritten with random data, restored from the card
@@ -78,33 +84,69 @@ Added or fixed by Morpheus (the normal ones such as `flash`, `getvar`, `reboot` 
 | `fastboot fetch <partition> <file>` | Reads a partition back to the PC (needs a recent fastboot) |
 | `fastboot stage vendor_boot.img` + `fastboot oem vendor_boot` | Keeps that vendor_boot in RAM for the next boot only |
 | `fastboot oem recovery` | Boots recovery (from the staged vendor_boot if `oem vendor_boot` was run) |
+| `fastboot oem morpheus version` | Installed Morpheus version |
+| `fastboot oem rom list` / `info [n]` | ROMs with their sizes / every partition of a ROM |
+| `fastboot oem rom check` | Is the phone ready for a split? (tables, slot, battery, SD card) |
+| `fastboot oem rom select <n>` | Switches to ROM n and restarts |
+| `fastboot oem rom savetable` | Saves the partition table to the SD card |
+| `fastboot oem rom wipe <n> yes` | **Erases** the data of ROM n (2..7, not the active one) |
+| `fastboot oem rom erase <n> yes` | **Empties** ROM n, keeps its space |
+| `fastboot oem rom help` | All ROM commands |
 
 Additional commands (SD card backup, restore and delete: `fastboot oem sd ...`) are listed in
 [source/docs/DESIGN.md](source/docs/DESIGN.md) (section "External storage"),
 or on the phone with `fastboot oem sd help`.
 
-### Not a feature yet: dual boot
-Dual booting is **not** supported yet. The lk image is too small to hold it next to the current features, and it
-needs further testing before it is added. It may also be discontinued and never added.
+### Multi-boot (experimental, new in 2.0)
+Several complete ROMs on one phone, each with its own system, kernel, recovery and data. It is not DSU and not a virtual
+machine: only the running ROM's partitions carry the normal names (`boot_a`, `super`, `userdata` ...), so ROMs run unmodified.
+
+> [!WARNING]
+> **The first split ERASES all apps, photos and files of your main ROM.** Back them up to a PC first. Splitting again later
+> erases them again. Switching between ROMs does not erase anything.
+
+- **How many:** your main ROM + up to 6 more. Main keeps at least 50 GB, every extra ROM needs about 30.4 GB (10.4 GB system +
+  20 GB data), so on a 256 GB phone 1 or 2 extra ROMs are comfortable.
+- **Split** (once, on the phone): Select ROM > ROM storage > Split storage. Needs a FAT32 microSD card (the old partition table
+  is saved on it), battery above 30 % and slot a.
+- **Install a ROM** from the PC, with the phone in fastboot and ROM 2 not active:
+
+      python3 source/tools/morpheus_install.py ROM.zip --rom 2
+
+  It takes full OTA zips (`payload.bin`), packages with `super.img` and recovery zips with `system.img.zst` etc. It writes only the
+  `r2_...` partitions, reads everything back, and never writes lk, preloader, modem or other firmware. `--keep-data` updates a
+  ROM without erasing its data, `--prepare-only` checks a zip without a phone. Needs `fastboot`, `pyusb` and, for .zst files, `zstd`.
+- **Switch:** Select ROM > choose one > Switch. The phone restarts into it.
+- A power cut during a partition table change is repaired at the next start (there are two copies of the table).
+
+**Don't:**
+- don't flash a ROM zip from recovery if it contains an lk (`fenrir.bin`, `lk.img`): it replaces Morpheus;
+- don't use a ROM's built-in updater (it writes the other slot; multi-boot works from slot a only);
+- don't flash a stock package with a PC flash tool (it contains its own partition table);
+- don't use Factory reset in a ROM's Settings: the ROMs share one security chip area. Use `fastboot oem rom wipe <n> yes`.
+
+**State of testing:** split, installation of a second ROM and multi-booting work on the developer's X6833B. It is new and has
+been tried on one phone only; long-term use, screen locks in several ROMs and other storage sizes are not tested. How it works:
+[source/docs/MULTIBOOT.md](source/docs/MULTIBOOT.md).
 
 ## Download
 From [Releases](https://github.com/Fluffycakes212/morpheus/releases/latest):
 
 | File | What |
 |---|---|
-| `x6833b-fenrir-morpheus-v20-font8.bin` | Current version: v19 + vendor_boot / recovery from RAM |
-| `morpheus-v20-source.zip` | Source code and build script |
+| `morpheus-2.1-x6833b.bin` | Current version |
+| `morpheus-2.1-source.zip` | Source code and build script |
 
-Check the image against `SHA256SUMS` before flashing.
+Check the image against `SHA256SUMS` before flashing. Version names: 1.0 = v19, 1.1 = v20, 2.0 = v21 (not released).
 
 ## Files in this repo
 | File | What |
 |---|---|
 | `source/` | Build scripts, C code, tests, emulator, docs (see `source/README.md`) |
 | `LICENSE` | AGPL-3.0 |
-| `1_…png` to `6_…png` | The screens (1080x2460) |
+| `1_…png` to `9_…png` | The screens (1080x2460) |
 | `CHANGELOG.md` | Versions |
-| `SHA256SUMS` | Checksum of the v20 lk image |
+| `SHA256SUMS` | Checksum of the 2.1 lk image |
 
 ## Build
 Morpheus is a patch set on top of the Fenrir lk, which is not included here.
@@ -121,7 +163,7 @@ does not boot, so have a working BootROM rollback (mtkclient / antumbra) first.
 
 ## Install
     adb reboot bootloader
-    fastboot flash lk_a x6833b-fenrir-morpheus-v20-font8.bin
+    fastboot flash lk_a morpheus-2.1-x6833b.bin
     fastboot reboot
 
 Keep a copy of your current lk first. Never flash a stock lk or a stock OTA over it.

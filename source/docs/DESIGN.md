@@ -220,6 +220,7 @@ selects / ticks.
 | USB drives | not possible | lk has no USB host |
 | SD 50 MHz high speed | optional, not built | would roughly double backup speed |
 | vendor_boot from RAM | v20, phone-tested | `fastboot stage vb.img; oem vendor_boot; oem recovery` (or `continue` / `boot boot.img`); nothing written |
+| Multi-boot (Select ROM, ROM storage) | 2.0 / 2.1, experimental | see MULTIBOOT.md |
 | Fenrir lock spoof | kept unchanged in every build | v19 on the phone: verifiedbootstate green, device_state locked, flash.locked 1, data encrypted |
 
 ## Installing (for other users)

@@ -8,6 +8,9 @@
 # Usage: add_sdcard.py <v17-font8> <out>                      -> v18-font8 (fastboot only)
 #        add_sdcard.py <v17s-font8> <out> <v15s-font8.syms.json> -> v19-font8: + "External storage" in the boot
 #        manager (the storage chain: build_morpheus with MORPHEUS_STORAGE=1 leaves two `nop` hook sites in the menu)
+import tempfile as _tf, atexit as _ae, shutil as _su, os as _os
+_tf.tempdir = _tf.mkdtemp(prefix='morpheus-run-')     # every temporary file of this run; removed at exit (KEEP=1 keeps it)
+if not _os.environ.get('KEEP'): _ae.register(_su.rmtree, _tf.tempdir, True)
 import sys, os, hashlib, struct, subprocess, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 import json
@@ -68,6 +71,16 @@ if MSYMS:
     CODE[0] = ((d_end + 15) & ~15, D.MORPHEUS_E[0])
     CFLAGS = CFLAGS + ['-DMORPHEUS_MENU']
     OVL_SOURCES = OVL_SOURCES + ['storage.c']
+    if MSYMS.get('multi'):   # multi-boot (v21+): rom.c includes storage.c; `oem rom` takes a second removed command's slot
+        sys.path.insert(0, HERE); os.environ.update(MORPHEUS_STORAGE='1', MORPHEUS_MULTI='1')
+        import morpheus_layout as ML
+        CFLAGS = CFLAGS + ['-DMORPHEUS_MULTI', '-DMENU_N=%d' % len(ML.ITEMS)]
+        OVL_SOURCES = OVL_SOURCES[:-1] + ['gpt.c', 'rom.c']
+        COMMANDS = dict(COMMANDS, **{"oem printk-ratelimit": ("oem rom", "cmd_rom")})
+        if ML.REL:      # 2.1 and up: oem morpheus version, more oem rom commands
+            CFLAGS = CFLAGS + ['-DMORPHEUS_REL="%s"' % ML.REL]
+            COMMANDS["oem cdms"] = ("oem morpheus", "cmd_morpheus")
+        CODE = [(s, min(e, D.VB_CODE[0])) if s < D.VB_CODE[0] < e else (s, e) for s, e in CODE]   # v20's code piece
 else:
     assert h[:8] in OK_SRC, "source is not v17-font8 (%s)" % h[:8]
 img = bytearray(src)
@@ -160,7 +173,8 @@ FI = D.SD_FLASHID_SITE
 assert L[FI:FI + 4] == struct.pack('<I', 0x34000000 | (((C2 - FI) >> 2) << 5) | 10), 'FlashID branch differs'
 img[lk(FI):lk(FI) + 4] = struct.pack('<I', 0x14000000 | ((C2 - FI) >> 2))
 if MSYMS:   # boot manager hooks: the two `nop`s -> bl menu_probe / bl menu_open
-    for site, fn in ((MSYMS['hk_probe'], 'menu_probe'), (MSYMS['hk_open'], 'menu_open')):
+    for site, fn in ((MSYMS['hk_probe'], 'menu_probe'), (MSYMS['hk_open'], 'menu_open')) + \
+            (((MSYMS['hk_early'], 'menu_early'),) if MSYMS.get('multi') else ()):
         assert L[site:site + 4] == struct.pack('<I', 0xd503201f), 'hook site %#x is not a nop' % site
         img[lk(site):lk(site) + 4] = struct.pack('<I', 0x94000000 | (((syms[fn] - VA - site) >> 2) & 0x3ffffff))
 
@@ -169,7 +183,8 @@ RES = ['ovl_load', 'cmd_sd']
 osyms = dict(LK_SYMS); osyms = {k: VA + v for k, v in osyms.items()}
 osyms.update({k: syms[k] for k in RES})
 if MSYMS:   # the menu's drawing primitives (asm, they read the state block through x28)
-    osyms.update({'m_' + k: VA + MSYMS[k] for k in ('fill', 'box', 'text', 'header', 'flush')})
+    osyms.update({'m_' + k: VA + MSYMS[k] for k in ('fill', 'box', 'text', 'header', 'flush') +
+                  (('gsetup', 'info') if MSYMS.get('multi') else ())})
 oobjs = []
 for c in OVL_SOURCES:
     o = os.path.join(tmp, 'ovl_' + c + '.o')
@@ -199,6 +214,8 @@ hdr = b'MORPHOVL' + struct.pack('<IIQII4Q', len(blob), ovsyms['ovl_main'] - (OVL
                                 syms['ovl_load'], syms['cmd_sd'], 0, 0)
 assert len(hdr) == 64
 
+if MSYMS and MSYMS.get('multi'):        # for test/test_multiboot.py
+    json.dump({k: v for k, v in ovsyms.items() if v >= OVL_VA and v < OVL_VA + OVL_MAX}, open(DST + '.ovl.json', 'w'), indent=1)
 D.fix_cert2(src, img)
 assert len(img) <= OVL_OFF
 img += bytes(OVL_OFF - len(img)) + hdr + blob

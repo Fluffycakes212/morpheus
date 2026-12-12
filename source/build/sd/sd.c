@@ -90,15 +90,22 @@ const char *ovl_load(ovl_fn *fn)
 }
 
 /* fastboot oem sd <command>: all in the storage code (`oem sd help`) */
+#ifdef MORPHEUS_MULTI
+static __attribute__((noinline)) void fb_cmd(const char *arg, u8 *st)
+#else
 void cmd_sd(const char *arg, void *data, unsigned sz)
+#endif
 {
+#ifndef MORPHEUS_MULTI
+	u8 *st = 0;
+#endif
 	char msg[96];
 	const char *e;
 	ovl_fn fn;
 	while (arg && *arg == ' ')
 		arg++;
 	e = ovl_load(&fn);
-	if (!e && fn(arg && *arg ? arg : "init", msg, 0))
+	if (!e && fn(arg && *arg ? arg : "init", msg, st))
 		e = msg;
 	if (e)
 		fastboot_fail(e);
@@ -106,7 +113,33 @@ void cmd_sd(const char *arg, void *data, unsigned sz)
 		fastboot_okay("");
 }
 
-#ifdef MORPHEUS_MENU
+#ifdef MORPHEUS_MULTI
+void cmd_sd(const char *arg, void *data, unsigned sz) { fb_cmd(arg, 0); }
+void cmd_rom(const char *arg, void *data, unsigned sz) { fb_cmd(arg, (u8 *)1); }       /* fastboot oem rom */
+#ifdef MORPHEUS_REL
+void cmd_morpheus(const char *arg, void *data, unsigned sz) { fb_cmd(arg, (u8 *)2); }  /* fastboot oem morpheus */
+#endif
+
+/* boot manager hooks, multi-boot build. early: before anything else (also on a charger boot): finish or undo an
+ * interrupted partition table write. probe: menu texts. open: "Select ROM" or "External storage" was chosen. */
+static __attribute__((noinline)) void menu_run(const char *what, u8 *st)
+{
+	char msg[96];
+	ovl_fn fn;
+	if (!ovl_load(&fn))
+		fn(what, msg, st);
+}
+
+void menu_early(u8 *st) { menu_run("early", st); }
+
+void menu_probe(u8 *st, u32 n)
+{
+	memset(st + 264, 0, n);
+	menu_run("probe", st);          /* no storage code: the fixed texts stay ("not available") */
+}
+
+void menu_open(u8 *st, u32 item) { menu_run(item == 1 ? "rom" : "open", st); }
+#elif defined(MORPHEUS_MENU)
 #include "board.h"
 /* card present? (board.h: SD_CD_REG / SD_CD_BIT) */
 static int card_in(void)

@@ -534,6 +534,11 @@ static void set_row(int y, struct bset *b, int on, int newest, int grey)
 	if (b->ok) {
 		size_txt(sz, b->bytes);
 		rtext(y, sz, fg);
+#ifdef MORPHEUS_MULTI
+		if (b->rom != 1)
+			snprintf(t, sizeof(t), "ROM %u . %u partitions%s", b->rom, b->nparts, newest ? " . newest" : "");
+		else
+#endif
 		snprintf(t, sizeof(t), "%u partitions%s", b->nparts, newest ? " . newest" : "");
 		m_text(72, y + 46, t, 2, lc, 0);
 		rtext(y + 46, b->mine ? "this phone" : "ANOTHER PHONE", on ? C_WHITE : b->mine ? lc : C_WARN);

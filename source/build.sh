@@ -19,24 +19,24 @@ echo "device: $DEV, base: $BASE"
 step "v6: boot menu";               $PY "$B/build_bootmenu_v6.py" "$BASE" "$OUT/v6.bin" | tail -1
 step "v8: fastboot boot";           $PY "$B/add_fastboot_boot.py" "$OUT/v6.bin" "$OUT/v8.bin" | tail -1
 step "v11: fastboot fetch";         $PY "$B/add_fastboot_fetch.py" "$OUT/v8.bin" "$OUT/v11.bin" | tail -1
-step "v15s: Morpheus menu";         MORPHEUS_STORAGE=1 $PY "$B/build_morpheus.py" "$OUT/v11.bin" "$OUT/v15s.bin" | tail -1
-step "v16s: no eFuse blow";         $PY "$B/add_noblow.py" "$OUT/v15s.bin" "$OUT/v16s.bin" | tail -1
-step "v17s: free space";            $PY "$B/add_freespace.py" "$OUT/v16s.bin" "$OUT/v17s.bin" | tail -1
-step "v19: SD card + storage code"; $PY "$B/add_sdcard.py" "$OUT/v17s.bin" "$OUT/v19-font8.bin" "$OUT/v15s.bin.syms.json" | tail -1
-step "v20: vendor_boot from RAM";   $PY "$B/add_vendorboot.py" "$OUT/v19-font8.bin" "$OUT/v20-font8.bin" | tail -1
+export MORPHEUS_STORAGE=1 MORPHEUS_MULTI=1 MORPHEUS_REL=2.1
+IMG="$OUT/morpheus-$MORPHEUS_REL-$DEV.bin"
+step "menu";                        $PY "$B/build_morpheus.py" "$OUT/v11.bin" "$OUT/rel15.bin" | tail -1
+step "no eFuse blow";               $PY "$B/add_noblow.py" "$OUT/rel15.bin" "$OUT/rel16.bin" | tail -1
+step "free space";                  $PY "$B/add_freespace.py" "$OUT/rel16.bin" "$OUT/rel17.bin" | tail -1
+step "SD card, multi-boot";         $PY "$B/add_sdcard.py" "$OUT/rel17.bin" "$OUT/relsd.bin" "$OUT/rel15.bin.syms.json" | tail -1
+step "vendor_boot from RAM";        $PY "$B/add_vendorboot.py" "$OUT/relsd.bin" "$IMG" | tail -1
 
 if [ "$DEV" = "x6833b" ]; then
-    WANT=7c14c344ea978764f62cf8fb3442ea4c30ec0fd09ff17057820589776543edea
-    GOT=$(sha256sum "$OUT/v20-font8.bin" | cut -d' ' -f1)
-    [ "$GOT" = "$WANT" ] && echo "OK: $OUT/v20-font8.bin == x6833b-fenrir-morpheus-v20-font8.bin" \
-                         || { echo "DIFFERENT: $GOT"; exit 1; }
+    WANT=43d24ec60f10b8797391f1ba78d4f2601b7d25c099572922ff87e0c38fc69a8c
+    GOT=$(sha256sum "$IMG" | cut -d' ' -f1)
+    [ "$GOT" = "$WANT" ] && echo "OK: $IMG is the released morpheus-2.1-x6833b.bin" || { echo "DIFFERENT: $GOT"; exit 1; }
 fi
 if [ "$TEST" = 1 ]; then
     step "unit tests"
-    $PY "$HERE/test/test_fastboot_boot.py"  "$OUT/v20-font8.bin" | tail -1
-    $PY "$HERE/test/test_fastboot_fetch.py" "$OUT/v20-font8.bin" | tail -1
-    $PY "$HERE/test/test_backup.py"         "$OUT/v20-font8.bin" | tail -1
-    $PY "$HERE/test/test_vendorboot.py"     "$OUT/v20-font8.bin" | tail -1
-    step "screen emulator (menu, fastboot screen, External storage)"
-    MORPHEUS_STORAGE=1 $PY "$HERE/test/emu.py" "$OUT/v20-font8.bin" | tail -1
+    for t in fastboot_boot fastboot_fetch backup vendorboot; do $PY "$HERE/test/test_$t.py" "$IMG" | tail -1; done
+    $PY "$HERE/test/test_multiboot.py" "$IMG" "$OUT/relsd.bin.ovl.json" | tail -1
+    $PY "$HERE/test/test_install.py" | tail -1
+    step "screen emulator (menu, fastboot screen, External storage, multi-boot)"
+    $PY "$HERE/test/emu.py" "$IMG" | tail -1
 fi

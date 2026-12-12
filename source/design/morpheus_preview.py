@@ -34,10 +34,13 @@ class S:
                         s.fill(L.T_X0 + (i//7)*L.T_PITCH + k*16 + off, L.T_Y + (i % 7)*16 + off, 16, 16, c)
     soon_mask = None          # storage builds: the run-time mask / storage item description (None = layout's)
     desc5 = None
+    rom, roms = "Main", "1 installed"     # multi-boot builds: active ROM (None = unknown), "Select ROM" description
     def item(s, i, on):
         y = L.ITEM_Y[i]; g = L.BLUE if i < L.N_START else L.RED
         soon = (L.SOON_MASK if s.soon_mask is None else s.soon_mask) >> i & 1
         d = s.desc5 if (L.STORAGE and i == L.STORE and s.desc5 is not None) else L.DESCS[i]
+        if L.MULTI and i == 0: d = "start " + s.rom if s.rom else d
+        if L.MULTI and i == L.ROMSEL: d = s.roms
         s.fill(L.BAR_X, y + L.BAR_DY, L.BAR_W, L.BAR_H, g if on else L.BG)
         s.text(L.ITXT_X, y, L.ITEMS[i], L.ITXT_SC, L.WHITE if on else (L.SOON if soon else L.ITEM))
         s.text(L.DESC_X, y, d, 2, L.WHITE if on else (L.SOON if soon else L.LABEL))
@@ -66,22 +69,23 @@ def header(s, mv, slot):
     s.text(L.BTXT_X, L.BTXT_Y, batt, 2, L.ITEM)
     return batt, pct
 
-def timer(s, t):
+def timer(s, t, rom="Main"):
     """Timer row: None = not drawn yet (first frame), int = ms left, 'stop', 'crash'."""
     if t is None: return
     s.fill(L.TCLR_X, L.TCLR_Y, L.TCLR_W, L.TCLR_H, L.BG)
     if t == 'stop': s.text(L.LOG_TAG_X, L.TMR_Y, L.S_TSTOP, 2, L.LABEL); return
     if t == 'crash': s.text(L.LOG_TAG_X, L.TMR_Y, L.S_TCRASH, 2, L.WARN); return
-    s.text(L.LOG_TAG_X, L.TMR_Y, L.S_TMR % ((t + 999)//1000), 2, L.ITEM)
+    s.text(L.LOG_TAG_X, L.TMR_Y, L.S_TMR % (((t + 999)//1000, rom or L.ITEMS[0]) if L.MULTI else (t + 999)//1000), 2, L.ITEM)
     s.box(L.TBAR_X, L.TBAR_Y, L.TBAR_W, L.TBAR_H, L.FRAME)
     b = L.tmr_bar(t)
     s.fill(L.TBIN_X, L.TBIN_Y, b, L.TBIN_H, L.BLUE)
     s.fill(L.TBIN_X + b, L.TBIN_Y, L.TBIN_W - b, L.TBIN_H, L.BG)
 
-def render(sel=0, mv=3921, slot="a", reason="reboot", crash=False, tmr=None, act=None, auto=False, card=None):
+def render(sel=0, mv=3921, slot="a", reason="reboot", crash=False, tmr=None, act=None, auto=False, card=None,
+           rom="Main", roms="1 installed"):
     """What the lk code draws (main screen, selection `sel`, timer state `tmr`). Returns the canvas.
     card (storage builds): None = no card (item greyed "none"), else the item description ("SD32G  29.7 GB")."""
-    s = S()
+    s = S(); s.rom, s.roms = rom, roms
     if card is not None: s.desc5, s.soon_mask = card, L.SOON_MASK & ~(1 << L.STORE)
     batt, pct = header(s, mv, slot)
     s.dl(L.MAIN)
@@ -89,7 +93,7 @@ def render(sel=0, mv=3921, slot="a", reason="reboot", crash=False, tmr=None, act
     if sel != 0: s.item(0, False); s.item(sel, True)
     s.log(0, 2 if crash else 0, L.S_REASON % reason, L.FAIL if crash else L.ITEM)
     s.log(1, 1 if crash else 0, L.S_CRASHED if crash else L.S_NOCRASH)
-    timer(s, tmr)
+    timer(s, tmr, rom)
     if act is not None:                       # boot log after a choice (auto = the timer ran out)
         n = 2
         if auto: s.log(n, L.T_INFO, L.S_AUTO); n += 1

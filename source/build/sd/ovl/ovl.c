@@ -1,5 +1,8 @@
 /* Entry of the storage code: fastboot `oem sd <command>` (init/off are handled by the resident part). */
 #include "ovl.h"
+#ifdef MORPHEUS_MULTI
+#include "gpt.h"
+#endif
 
 int streq(const char *a, const char *b)
 {
@@ -315,6 +318,30 @@ static int fb_restore(const char *a, char *msg)
 int ovl_main(const char *arg, char *msg, u8 *st)
 {
 	u32 mb;
+#ifdef MORPHEUS_MULTI
+	if (st == (u8 *)1)                         /* fastboot oem rom */
+		return rom_fb(arg, msg);
+#ifdef MORPHEUS_REL
+	if (st == (u8 *)2) {                       /* fastboot oem morpheus */
+		if (streq(arg, "version") || streq(arg, "init")) {
+			fastboot_info("Morpheus " MORPHEUS_REL);
+			return 0;
+		}
+		snprintf(msg, 96, "usage: oem morpheus version");
+		return 1;
+	}
+#endif
+	if (st && streq(arg, "early")) {
+		rom_early(st);
+		return 0;
+	}
+	if (st && streq(arg, "rom")) {
+		rom_open(st);
+		return 0;
+	}
+	if (st && streq(arg, "probe"))
+		rom_probe(st);
+#endif
 	if (streq(arg, "init")) {
 		const char *e = sd_start(&mb, msg);
 		if (e) {

@@ -10,6 +10,8 @@
 | v17 | 6 unused OEM commands removed for space |
 | v18 | microSD card in lk, storage-code loader |
 | v19 (single backup) | External storage: device list, SD card screen, backup, restore |
-| v19 | Several backups on the card, choose one to restore, delete old ones |
+| 1.0 = v19 | Several backups on the card, choose one to restore, delete old ones |
 | v19 source (2026-12-11) | Same image; phone-specific addresses moved into one device folder for porting, tests, emulator, docs, AGPL-3.0 license |
-| v20 (current, 2026-12-12) | vendor_boot from RAM: `fastboot stage` + `fastboot oem vendor_boot`, then `fastboot oem recovery` (recovery from RAM), `fastboot continue` or `fastboot boot boot.img`. Nothing is written to the phone. Tested: a ROM recovery and Android both started with a vendor_boot from RAM |
+| 1.1 = v20 (2026-12-12) | vendor_boot from RAM: `fastboot stage` + `fastboot oem vendor_boot`, then `fastboot oem recovery` (recovery from RAM), `fastboot continue` or `fastboot boot boot.img`. Nothing is written to the phone. Tested: a ROM recovery and Android both started with a vendor_boot from RAM |
+| 2.0 = v21 (2026-12-12, not released) | Multi-boot: Select ROM, ROM storage (split, add, delete), partition table repair at start, `oem rom list` / `select`; backups remember their ROM |
+| **2.1** (current, 2026-12-12) | New version names, shown on the screen and by `oem morpheus version`. `oem rom help`, `info`, `check`, `savetable`, `wipe`, `erase`. PC tool `morpheus_install.py` (OTA, super.img and recovery zips). First split and second ROM on a real phone |

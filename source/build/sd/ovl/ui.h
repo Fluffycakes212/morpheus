@@ -17,6 +17,14 @@ enum { C_BG, C_TITLE, C_DEPTH, C_FRAME, C_SUB, C_ITEM, C_LABEL, C_BLUE, C_RED, C
 #define SCR_W 1080
 #define CW 8                    /* font8 */
 #define B_SOON  256             /* state block: run-time SOON mask (u32) */
+#ifdef MORPHEUS_MULTI
+#define B_DESC(i) (264 + 8 * (i))       /* state block: description per menu item (const char *, 0 = the fixed text) */
+#define B_ROMN  B_DESC(MENU_N)          /* state block: name of the active ROM (timer line) */
+#define STORE 6
+#define ROMSEL 1
+#define B_DESC5 B_DESC(STORE)
+#else
 #define B_DESC5 264             /* state block: description of the storage item (const char *) */
 #define STORE 5
+#endif
 #endif

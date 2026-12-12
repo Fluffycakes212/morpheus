@@ -6,6 +6,9 @@
  * 2. write, 3. read the partition back and compare. Rules (which partitions, super + metadata + vbmeta, radio only on
  * the same phone) are enforced by the screens (storage.c) and checked again here. */
 #include "ovl.h"
+#ifdef MORPHEUS_MULTI
+u32 rom_active(void);                   /* gpt.c */
+#endif
 
 const struct part parts[NPART] = {
 	{ "boot_a", G_BOOT }, { "boot_b", G_BOOT }, { "init_boot_a", G_BOOT }, { "init_boot_b", G_BOOT },
@@ -118,6 +121,9 @@ static int toc_write(struct vol *v, u32 dir, struct bk *b, u32 mask, u8 *buf)
 	char *t = (char *)buf, sh[65];
 	u32 i, n, first;
 	n = snprintf(t, 128, "MORPHEUS-BACKUP 1\nserial %s\n", phone_serial());
+#ifdef MORPHEUS_MULTI
+	n += snprintf(t + n, 16, "rom %u\n", rom_active());
+#endif
 	for (i = 0; i < NPART; i++) {
 		if (!(mask >> i & 1))
 			continue;
@@ -430,6 +436,10 @@ static const char *toc_parse(struct vol *v, u32 dir, struct bk *b, char *serial,
 	char w[80], *t;
 	const char *s, *r = 0;
 	memset(b, 0, sizeof(*b) * NPART);
+#ifdef MORPHEUS_MULTI
+	for (i = 0; i < NPART; i++)
+		b[i].rom = 1;                   /* backups from before multi-boot are Main's */
+#endif
 	serial[0] = 0;
 	if (dir_find(v, dir, TOC, &e)) {
 		r = "backup incomplete (no BACKUP.TXT)";
@@ -466,6 +476,14 @@ static const char *toc_parse(struct vol *v, u32 dir, struct bk *b, char *serial,
 			s = word(s, serial, 64);
 			continue;
 		}
+#ifdef MORPHEUS_MULTI
+		if (streq(w, "rom")) {
+			s = word(s, w, sizeof(w));
+			for (i = 0; i < NPART; i++)
+				b[i].rom = (u32)num(w);
+			continue;
+		}
+#endif
 		for (i = 0; i < NPART && !streq(w, parts[i].name); i++)
 			;
 		if (i == NPART) {
@@ -544,6 +562,9 @@ const char *backup_sets(struct bset *out, u32 *n, char *msg)
 		if (!toc_parse(&v, t.dir, b, ser, buf)) {
 			t.ok = 1;
 			t.mine = streq(ser, phone_serial());
+#ifdef MORPHEUS_MULTI
+			t.rom = b[0].rom;
+#endif
 			for (j = 0; j < NPART; j++)
 				if (b[j].present) {
 					t.nparts++;
@@ -583,6 +604,15 @@ const char *restore_run(u32 num, u32 mask, struct bk *b, struct prog *pg, char *
 	buf = malloc(CHUNK + 512);
 	if (!buf)
 		return "out of memory";
+#ifdef MORPHEUS_MULTI
+	for (i = 0; i < NPART; i++)             /* boot_a, super ... are the running ROM's: never another ROM's backup */
+		if ((mask >> i & 1) && parts[i].group != G_RADIO && b[0].rom != rom_active()) {
+			free(buf);
+			snprintf(msg, 96, b[0].rom == 1 ? "backup of Main: select Main first" :
+				 "backup of ROM %u: select that ROM first", b[0].rom);
+			return msg;
+		}
+#endif
 	sec = buf + CHUNK;
 	r = vol_open(&v, sec);
 	if (r) {

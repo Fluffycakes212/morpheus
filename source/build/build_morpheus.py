@@ -104,10 +104,19 @@ FRAME = 0x160                                                       # 0x60 saved
 B_SOON, B_DESC5 = 256, 264
 if L.STORAGE:
     FRAME = 0x180
+B_ROMN = 0
+if L.MULTI:     # description pointer per item (0 = the fixed text), then the active ROM's name
+    B_DESC5, B_ROMN = None, 264 + 8*len(L.ITEMS)
+    FRAME = (0x60 + B_ROMN + 8 + 15) & ~15
 SOONLD = f"ldr  w9, [x28, #{B_SOON}]" if L.STORAGE else f"mov  w9, #{L.SOON_MASK:#x}"
 # hook sites the SD builder (build/add_sdcard.py) turns into calls: a `nop` after these exact instructions
 HK_PROBE_SIG = (f"str  xzr, [x28, #{B_DESC5}]", "mov  x0, x28", "nop")
 HK_OPEN_SIG = ("mov  x0, x28", "mov  x1, #0x5354", "nop")
+HK_EARLY_SIG = ()
+if L.MULTI:
+    HK_PROBE_SIG = (f"mov  w1, #{8*len(L.ITEMS)}", "mov  x0, x28", "nop")
+    HK_OPEN_SIG = ("mov  x0, x28", "mov  w1, w21", "nop")
+    HK_EARLY_SIG = ("add  x28, sp, #0x60", "mov  x0, x28", "nop")
 
 def ld(reg, name):   # address of a data label (keystone mis-encodes `adr` to an absolute address)
     a = Dd[name]
@@ -844,7 +853,7 @@ k_store:
     nop
     bl   draw_all
     ldr  w9, [x28, #{B_SOON}]
-    lsr  w9, w9, #{L.STORE}
+    lsr  w9, w9, {"w21" if L.MULTI else "#%d" % L.STORE}
     tbz  w9, #0, lbl_ks1
     mov  w21, #0
 lbl_ks1:
@@ -880,6 +889,18 @@ def make_a(G):
     ccmp x9, #0, #4, eq
     csel x0, x9, x0, ne
 """
+  EARLY = ""
+  if L.MULTI:
+    EARLY = "    mov  x0, x28\n    nop\n"
+    STORE_PROBE = f"    {ld('x9', 's_items')}\n    str  x9, [x28, #{B_ROMN}]\n" + STORE_PROBE
+    STORE_OK += f"""    cmp  w21, #{L.ROMSEL}
+    b.eq k_store
+"""
+    STORE_DESC = f"""    add  x9, x28, w19, uxtw #3
+    ldr  x9, [x9, #264]
+    cmp  x9, #0
+    csel x0, x9, x0, ne
+"""
   return f"""
 menu:
     sub  sp, sp, #{FRAME:#x}
@@ -891,7 +912,7 @@ menu:
     stp  x25, x26, [sp, #64]
     stp  x27, x28, [sp, #80]
     add  x28, sp, #0x60
-    // same rule lk uses: no menu if this boot would go to charging mode
+{EARLY}    // same rule lk uses: no menu if this boot would go to charging mode
     bl   {CHG_CHECK:#x}
     cbz  w0, show
     bl   {BOOT_REASON:#x}
@@ -991,14 +1012,14 @@ k_ok:
     bl   wait_release
 {STORE_OK}    bl   bootlog
     bl   {G['grestore']:#x}
-    cmp  w21, #3
+    cmp  w21, #{L.I_REBOOT}
     b.eq do_reboot
-    cmp  w21, #4
+    cmp  w21, #{L.I_OFF}
     b.eq do_off
     mov  w8, #0
     cbz  w21, leave
     mov  w8, #2
-    cmp  w21, #1
+    cmp  w21, #{L.I_RECOVERY}
     b.eq leave
     mov  w8, #0x63
     b    leave
@@ -1388,7 +1409,7 @@ tick:
     add  x0, x28, #{B_BUF}
     mov  w1, #80
     {ld('x2', 's_tmr')}
-    bl   {SNPRINTF:#x}
+{f"    ldr  x4, [x28, #{B_ROMN}]" + chr(10) if L.MULTI else ""}    bl   {SNPRINTF:#x}
     add  x0, x28, #{B_BUF}
     mov  w1, #{L.ITEM}
     mov  w2, #{2*L.CH}
@@ -1554,7 +1575,8 @@ if L.STORAGE:
         pat = b"".join(bytes(ks.asm(x, 0)[0]) for x in sig)
         assert img.count(pat) == 1, sig
         return img.index(pat) - LK_OFF + 8
-    json.dump(dict({k: G[k] for k in ('fill', 'box', 'text', 'dlist', 'flush', 'header', 'grestore', 'gsetup')},
+    extra = dict(info=G['info'], hk_early=find_sig(HK_EARLY_SIG), multi=1) if L.MULTI else {}
+    json.dump(dict(extra, **{k: G[k] for k in ('fill', 'box', 'text', 'dlist', 'flush', 'header', 'grestore', 'gsetup')},
                    hk_probe=find_sig(HK_PROBE_SIG), hk_open=find_sig(HK_OPEN_SIG), B_SOON=B_SOON, B_DESC5=B_DESC5),
               open(DST + '.syms.json', 'w'), indent=1)
 for a, old, new in HOOKS:

@@ -1,0 +1,392 @@
+#!/usr/bin/env python3
+"""morpheus-install: put a ROM zip into an extra ROM of a phone with Morpheus multi-boot (v21+).
+
+  morpheus_install.py ROM.zip                 prepare the images and flash them into ROM 2 (asks before writing)
+  morpheus_install.py ROM.zip --rom 3         ... into ROM 3
+  morpheus_install.py ROM.zip --prepare-only  only build the images (no phone needed)
+  --keep-data        don't clear that ROM's data (update of the same ROM)
+  --no-firmware-check  skip the comparison of the zip's firmware with the phone's
+
+Only these partitions are ever written, always under the name r<N>_...: boot init_boot vendor_boot dtbo vbmeta
+vbmeta_system vbmeta_vendor super (metadata and userdata are cleared). lk, preloader, modem, tee, logo and everything
+else in the zip is listed as skipped. Zips: full OTA (payload.bin), a package of *.img files with super.img, or a recovery
+zip with system.img.zst, vendor.img.zst ... (its script is never run; a missing dtbo / vbmeta is copied from the running ROM).
+Python 3.8+, no extra modules; needs fastboot, and zstd for .zst files. Design: docs/MULTIBOOT.md"""
+import threading, sys, os, struct, hashlib, zipfile, bz2, lzma, argparse, subprocess, shutil, re, tempfile
+
+BOOT = ['init_boot', 'vendor_boot', 'dtbo', 'vbmeta', 'vbmeta_system', 'vbmeta_vendor', 'boot']     # boot last: it marks the ROM as installed
+MAGIC = {'boot': b'ANDROID!', 'init_boot': b'ANDROID!', 'vendor_boot': b'VNDRBOOT', 'vbmeta': b'AVB0', 'vbmeta_system': b'AVB0',
+         'vbmeta_vendor': b'AVB0', 'dtbo': b'\xd7\xb7\xab\x1e'}
+DYN = ['system', 'system_ext', 'product', 'vendor', 'vendor_dlkm', 'odm', 'odm_dlkm']
+BORROW = ['dtbo', 'vbmeta', 'vbmeta_system', 'vbmeta_vendor']       # a recovery zip leaves these as they are on the phone
+GROUP_MAX = 10173579264                     # 'main' group of the stock super
+NEED = ['boot', 'vendor_boot', 'vbmeta', 'super']
+CLEAR = ['metadata', 'userdata']
+SUPER_SIZE = 10175676416                    # X6833B
+SIZES = {'boot': 64 << 20, 'vendor_boot': 64 << 20, 'init_boot': 8 << 20, 'dtbo': 8 << 20, 'vbmeta': 8 << 20,
+         'vbmeta_system': 8 << 20, 'vbmeta_vendor': 8 << 20}
+PRODUCT = 'x6833b'
+FIRMWARE = ['tee', 'scp', 'sspm', 'spmfw', 'mcupm', 'gz', 'dpm', 'pi_img', 'tkv', 'md1img', 'connsys_bt', 'connsys_gnss', 'connsys_wifi']
+
+class Stop(Exception): pass
+
+# ---------- payload.bin (update_engine, full OTA) ----------
+def varint(b, i):
+    v = s = 0
+    while True:
+        c = b[i]; i += 1; v |= (c & 127) << s; s += 7
+        if c < 128: return v, i
+def fields(b):
+    i = 0
+    while i < len(b):
+        k, i = varint(b, i); t = k & 7
+        if t == 0: v, i = varint(b, i)
+        elif t == 2: n, i = varint(b, i); v = b[i:i+n]; i += n
+        elif t == 1: v = b[i:i+8]; i += 8
+        elif t == 5: v = b[i:i+4]; i += 4
+        else: raise Stop('payload.bin: unknown field type %d' % t)
+        yield k >> 3, v
+def info(b):
+    d = dict(fields(b)); return d.get(1, 0), d.get(2, b'')
+def extents(l):
+    out = []
+    for b in l: d = dict(fields(b)); out.append((d.get(1, 0), d.get(2, 0)))
+    return out
+
+class Payload:
+    def __init__(s, f):
+        s.f = f; h = f.read(24)
+        if h[:4] != b'CrAU' or struct.unpack('>Q', h[4:12])[0] != 2: raise Stop('payload.bin: not a version 2 payload')
+        ml, sl = struct.unpack('>QI', h[12:24]); m = f.read(ml); s.base = 24 + ml + sl
+        s.bs, s.parts, s.groups, s.minor = 4096, {}, [], 0
+        for k, v in fields(m):
+            if k == 3: s.bs = v
+            elif k == 12: s.minor = v
+            elif k == 13:
+                p = dict(name='', ops=[], old=False)
+                for a, b in fields(v):
+                    if a == 1: p['name'] = b.decode()
+                    elif a == 6: p['old'] = True
+                    elif a == 7: p['size'], p['sha'] = info(b)
+                    elif a == 8:
+                        o = dict(type=0, off=0, len=0, dst=[], src=0, sha=b'')
+                        for c, d in fields(b):
+                            if c == 1: o['type'] = d
+                            elif c == 2: o['off'] = d
+                            elif c == 3: o['len'] = d
+                            elif c == 6: o['dst'].append(d)
+                            elif c == 4: o['src'] += 1
+                            elif c == 8: o['sha'] = d
+                        o['dst'] = extents(o['dst']); p['ops'].append(o)
+                s.parts[p['name']] = p
+            elif k == 15:
+                for a, b in fields(v):
+                    if a == 1:
+                        g = dict(name='', size=0, parts=[])
+                        for c, d in fields(b):
+                            if c == 1: g['name'] = d.decode()
+                            elif c == 2: g['size'] = d
+                            elif c == 3: g['parts'].append(d.decode())
+                        s.groups.append(g)
+        bad = [p['name'] for p in s.parts.values() if p['old'] or any(o['type'] not in (0, 1, 6, 7, 8) or o['src'] for o in p['ops'])]
+        if s.minor or bad: raise Stop('this is an incremental update, not a full ROM')
+    def extract(s, name, path):
+        p = s.parts[name]
+        with open(path, 'wb') as o:
+            o.truncate(p['size'])
+            for op in p['ops']:
+                if op['type'] in (6, 7): continue
+                s.f.seek(s.base + op['off']); d = s.f.read(op['len'])
+                if op['sha'] and hashlib.sha256(d).digest() != op['sha']: raise Stop('%s: the zip is damaged (checksum)' % name)
+                d = bz2.decompress(d) if op['type'] == 1 else lzma.decompress(d) if op['type'] == 8 else d
+                for a, n in op['dst']: o.seek(a*s.bs); o.write(d[:n*s.bs]); d = d[n*s.bs:]
+            o.truncate(p['size'])
+        if p['sha'] and sha(path) != p['sha'].hex(): raise Stop('%s: checksum of the unpacked image is wrong' % name)
+
+def sha(path, n=None):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        left = os.path.getsize(path) if n is None else n
+        while left: b = f.read(min(left, 4 << 20)); h.update(b); left -= len(b)
+    return h.hexdigest()
+
+# ---------- super image (liblp metadata) ----------
+def lp_meta(parts, groups, size, virtual_ab, slots=3, maxsz=65536):
+    """parts: [(name, group name, attributes, [(sector, count)])], groups: [(name, max)] without 'default' -> (geometry, metadata)"""
+    nm = lambda s: s.encode().ljust(36, b'\0')
+    gl = [('default', 0)] + groups; pt = et = gt = b''; ne = 0
+    for n, g, at, ex in parts:
+        pt += struct.pack('<36sIIII', nm(n), at, ne, len(ex), [x[0] for x in gl].index(g)); ne += len(ex)
+        for a, c in ex: et += struct.pack('<QIQI', c, 0, a, 0)
+    for n, m in gl: gt += struct.pack('<36sIQ', nm(n), 0, m)
+    first = -(-(4096 + 2*4096 + 2*slots*maxsz) // (1 << 20)) * 2048
+    bt = struct.pack('<QIIQ36sI', first, 512 << 10, 0, size, nm('super'), 0)
+    tab = pt + et + gt + bt; hs = 256 if virtual_ab else 128; off = 0; desc = b''
+    for t, n, z in ((pt, len(parts), 52), (et, ne, 24), (gt, len(gl), 48), (bt, 1, 64)):
+        desc += struct.pack('<III', off, n, z); off += len(t)
+    def hdr(c): return (struct.pack('<IHHI32sI32s', 0x414C5030, 10, 2 if virtual_ab else 0, hs, c, len(tab), hashlib.sha256(tab).digest()) + desc
+                        + (struct.pack('<I', 1) if virtual_ab else b'')).ljust(hs, b'\0')
+    meta = hdr(hashlib.sha256(hdr(bytes(32))).digest()) + tab
+    if len(meta) > maxsz: raise Stop('super metadata too big')
+    def geo(c): return struct.pack('<II32sIII', 0x616C4467, 52, c, maxsz, slots, 4096)
+    return geo(hashlib.sha256(geo(bytes(32))).digest()).ljust(4096, b'\0'), meta.ljust(maxsz, b'\0')
+
+def lp_read(f):
+    """metadata slot 0 of a raw super image -> dict; every checksum checked"""
+    f.seek(4096); g = f.read(4096); mg, sz, c, maxsz, slots, bs = struct.unpack_from('<II32sIII', g)
+    if mg != 0x616C4467 or hashlib.sha256(g[:8] + bytes(32) + g[40:sz]).digest() != c: raise Stop('super.img: not a super image')
+    f.seek(12288); m = f.read(maxsz); mg, ma, mi, hs, hc, ts, tc = struct.unpack_from('<IHHI32sI32s', m)
+    if mg != 0x414C5030 or hashlib.sha256(m[:12] + bytes(32) + m[44:hs]).digest() != hc or hashlib.sha256(m[hs:hs+ts]).digest() != tc:
+        raise Stop('super.img: metadata damaged')
+    d = [struct.unpack_from('<III', m, 80 + 12*i) for i in range(4)]; t = m[hs:hs+ts]; cs = lambda b: b.split(b'\0')[0].decode()
+    ext = [struct.unpack_from('<QIQI', t, d[1][0] + i*24) for i in range(d[1][1])]
+    grp = [(cs(t[d[2][0]+i*48:][:36]), struct.unpack_from('<Q', t, d[2][0] + i*48 + 40)[0]) for i in range(d[2][1])]
+    parts = []
+    for i in range(d[0][1]):
+        n, at, fe, c, gi = struct.unpack_from('<36sIIII', t, d[0][0] + i*52)
+        parts.append((cs(n), grp[gi][0], at, [(e[2], e[0]) for e in ext[fe:fe+c]]))
+    flags = struct.unpack_from('<I', m, 128)[0] if hs >= 132 else 0
+    return dict(parts=parts, groups=grp[1:], size=struct.unpack_from('<Q', t, d[3][0] + 16)[0], vab=bool(flags & 1), slots=slots, minor=mi, first=struct.unpack_from('<Q', t, d[3][0])[0], maxsz=maxsz)
+
+def build_super(path, imgs, groups, snapshot):
+    """imgs {name: image file}; groups [(name, max size, [partitions])]"""
+    pos = 2048; parts = []; gl = []
+    for g, mx, names in groups:
+        gl += [(g + '_a', mx), (g + '_b', mx)]
+        for n in names:
+            sz = os.path.getsize(imgs[n]); c = -(-sz // 4096)*8
+            parts += [(n + '_a', g + '_a', 1, [(pos, c)] if c else []), (n + '_b', g + '_b', 1, [])]; pos += -(-c // 2048)*2048
+        used = sum(os.path.getsize(imgs[n]) for n in names)
+        if mx and used > mx: raise Stop('group %s: images are bigger than the ROM allows' % g)
+    if pos*512 > SUPER_SIZE: raise Stop('the ROM needs a super partition of %.1f GB, the phone has %.1f GB' % (pos*512/1e9, SUPER_SIZE/1e9))
+    geo, meta = lp_meta(parts, gl, SUPER_SIZE, snapshot)
+    with open(path, 'wb') as o:
+        o.truncate(pos*512); o.seek(4096); o.write(geo*2 + meta*6)
+        for n, g, a, ex in parts:
+            if ex:
+                o.seek(ex[0][0]*512)
+                with open(imgs[n[:-2]], 'rb') as i:
+                    while (b := i.read(4 << 20)): o.seek(len(b), 1) if not any(b) else o.write(b)
+
+# ---------- zip -> images ----------
+def unpack(z, name, path):
+    """one zip entry -> file with holes for zeros; .zst is decompressed"""
+    with z.open(name) as i, open(path, 'wb') as o:
+        if name.endswith('.zst'):
+            if not shutil.which('zstd'): raise Stop('install the program "zstd" first')
+            p = subprocess.Popen(['zstd', '-dcq'], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+            def feed():
+                try: shutil.copyfileobj(i, p.stdin, 1 << 20)
+                except Exception: p.kill()      # damaged zip: the exit code below tells
+                finally:
+                    try: p.stdin.close()
+                    except OSError: pass
+            t = threading.Thread(target=feed); t.start(); src = p.stdout
+        else: src = i
+        while (b := src.read(4 << 20)): o.seek(len(b), 1) if not any(b) else o.write(b)
+        o.truncate()
+        if name.endswith('.zst'):
+            t.join()
+            if p.wait(): raise Stop('%s: the zip is damaged' % name)
+
+def prepare_recovery(z, files, work):
+    out, imgs = {}, {}
+    for n in DYN + BOOT:
+        src = files.get(n)
+        if n == 'vendor_boot' and not src and 'recovery' in files:
+            with z.open(files['recovery']) as f: src = files['recovery'] if f.read(8) == MAGIC[n] else None    # recovery lives in vendor_boot
+        if not src: continue
+        t = os.path.join(work, n + '.img'); unpack(z, src, t); (imgs if n in DYN else out)[n] = t
+        print('  unpacked %-16s %8.1f MB' % (n, os.path.getsize(t)/1e6))
+        files = {k: v for k, v in files.items() if v != src}
+    for n in ('system', 'vendor'):
+        if n not in imgs: raise Stop('the ROM zip has no %s' % n)
+    for n, t in imgs.items():
+        with open(t, 'rb') as f: f.seek(1024); h = f.read(64)
+        if h[:4] != b'\xe2\xe1\xf5\xe0' and h[56:58] != b'\x53\xef': raise Stop('%s.img is neither an erofs nor an ext4 image' % n)
+    out['super'] = os.path.join(work, 'super.img'); print('  building super.img')
+    build_super(out['super'], imgs, [('main', GROUP_MAX, list(imgs))], True)
+    for t in imgs.values(): os.remove(t)
+    return out, sorted(files)
+
+def borrow(ph, out, work):
+    """dtbo + vbmeta of the running ROM for a zip without them; verity / verification off, as such a zip's own script does"""
+    for n in BORROW:
+        if n in out: continue
+        t = os.path.join(work, n + '.img'); ph.fetch(n + '_a', t); out[n] = t
+        if n == 'vbmeta':
+            with open(t, 'r+b') as f: f.seek(120); v = struct.unpack('>I', f.read(4))[0]; f.seek(120); f.write(struct.pack('>I', v | 3))
+        print('  copied from the running ROM: ' + n)
+
+def prepare(zp, work):
+    """-> ({partition: file}, skipped names, {firmware name: (size, sha256)})"""
+    z = zipfile.ZipFile(zp); names = z.namelist(); out, skip, fw = {}, [], {}; lent = []
+    meta = next((n for n in names if n.endswith('META-INF/com/android/metadata')), None)
+    if meta:
+        m = dict(l.split('=', 1) for l in z.read(meta).decode('utf-8', 'replace').splitlines() if '=' in l)
+        if m.get('pre-device') and PRODUCT not in m['pre-device'].lower(): raise Stop('this ROM is for %s, not for the %s' % (m['pre-device'], PRODUCT.upper()))
+    elif PRODUCT not in os.path.basename(zp).lower(): print('NOTE: the zip does not say which phone it is for. Make sure it is an X6833B ROM.')
+    pay = next((n for n in names if os.path.basename(n) == 'payload.bin'), None)
+    if pay:
+        f = z.open(pay)
+        if z.getinfo(pay).compress_type != zipfile.ZIP_STORED:      # seeking in a compressed entry is too slow
+            print('unpacking payload.bin ...'); t = os.path.join(work, 'payload.bin')
+            with open(t, 'wb') as o: shutil.copyfileobj(f, o, 4 << 20)
+            f = open(t, 'rb')
+        p = Payload(f); dyn = [n for g in p.groups for n in g['parts']]
+        if not dyn: raise Stop('payload.bin names no dynamic partitions')
+        miss = [n for n in dyn if n not in p.parts]
+        if miss: raise Stop('payload.bin: missing %s' % ', '.join(miss))
+        skip = [n for n in p.parts if n not in dyn and n not in BOOT]; imgs = {}
+        fw = {n: (p.parts[n]['size'], p.parts[n]['sha'].hex()) for n in skip if n in FIRMWARE}
+        for n in [n for n in BOOT if n in p.parts] + dyn:
+            print('  unpacking %-16s %8.1f MB' % (n, p.parts[n]['size']/1e6)); t = os.path.join(work, n + '.img'); p.extract(n, t); (imgs if n in dyn else out)[n] = t
+        out['super'] = os.path.join(work, 'super.img'); print('  building super.img')
+        build_super(out['super'], imgs, [(g['name'], g['size'], g['parts']) for g in p.groups], True)
+        for t in imgs.values(): os.remove(t)
+    else:
+        files = {}
+        for n in names:
+            b, e = os.path.splitext(os.path.basename(n))
+            if e.lower() in ('.img', '.bin') and b: files[b] = n
+        zf = {}
+        for n in names:
+            m = re.match(r'(.+)\.(?:img|bin)(?:\.zst)?$', os.path.basename(n))
+            if m: zf[m.group(1)] = n
+        if 'super' not in files and 'system' in zf:
+            out, skip = prepare_recovery(z, zf, work); lent = [n for n in BORROW if n not in out]
+            check(out, lent); return out, skip, fw
+        if 'super' not in files: raise Stop('no payload.bin and no super.img in this zip: this kind of ROM zip is not supported')
+        for n in BOOT + ['super']:
+            src = files.get(n + '_a') or files.get(n)
+            if not src: continue
+            print('  unpacking %-16s %8.1f MB' % (n, z.getinfo(src).file_size/1e6)); out[n] = os.path.join(work, n + '.img')
+            with z.open(src) as i, open(out[n], 'wb') as o:
+                while (b := i.read(4 << 20)): o.seek(len(b), 1) if not any(b) else o.write(b)
+                o.truncate()
+        skip = sorted({re.sub('_[ab]$', '', n) for n in files} - set(out) - {'super'})
+        for n in FIRMWARE:
+            src = files.get(n + '_a') or files.get(n)
+            if src:
+                h = hashlib.sha256()
+                with z.open(src) as i:
+                    while (b := i.read(4 << 20)): h.update(b)
+                fw[n] = (z.getinfo(src).file_size, h.hexdigest())
+    check(out); return out, skip, fw
+
+def check(out, lent=()):
+    miss = [n for n in NEED if n not in out and n not in lent]
+    if miss: raise Stop('the ROM zip has no %s' % ', '.join(miss))
+    for n, t in out.items():
+        sz = os.path.getsize(t)
+        if n == 'super':
+            with open(t, 'rb') as f:
+                if f.read(4) == b'\x3a\xff\x26\xed': raise Stop('super.img is in the sparse format: convert it with simg2img first')
+                m = lp_read(f)
+            if sz > SUPER_SIZE or m['size'] > SUPER_SIZE: raise Stop('super.img is too big for this phone')
+            if any(p[0].endswith('-cow') for p in m['parts']): print('NOTE: this super.img was read from a phone in the middle of an update. Such a ROM may not start.')
+            if not any(p[0] == 'system_a' and p[3] for p in m['parts']): raise Stop('super.img has no system for slot a')
+            continue
+        with open(t, 'rb') as f: h = f.read(8); blank = n == 'init_boot' and not any(h) and not any(f.read())     # unused on this phone: all zero in the stock ROM
+        if not blank and not h.startswith(MAGIC[n]): raise Stop('%s.img does not look like a %s image' % (n, n))
+        if sz > SIZES[n]: raise Stop('%s.img is too big' % n)
+
+# ---------- phone ----------
+def target(rom, part):
+    """the only place that makes partition names for writing"""
+    assert rom in range(2, 8) and (part in BOOT or part in CLEAR or part == 'super'), part
+    return 'r%d_%s' % (rom, part)
+
+class Phone:
+    def __init__(s, serial=None): s.base = ['fastboot'] + (['-s', serial] if serial else [])
+    def run(s, *a, show=False):
+        r = subprocess.run(s.base + list(a), capture_output=not show, text=True)
+        if r.returncode: raise Stop('fastboot %s failed%s' % (' '.join(a[:2]), '' if show else ': ' + (r.stderr.strip().splitlines() or ['?'])[-1]))
+        return '' if show else r.stdout + r.stderr
+    def check(s, rom):
+        dev = [l for l in subprocess.run(['fastboot', 'devices'], capture_output=True, text=True).stdout.splitlines() if l.strip()]
+        if len(dev) != 1 and len(s.base) == 1: raise Stop('connect one phone in fastboot mode (found %d)' % len(dev))
+        pr = s.run('getvar', 'product')
+        if PRODUCT not in pr.lower(): raise Stop('this is not an X6833B: ' + pr.splitlines()[0])
+        if 'current-slot: a' not in s.run('getvar', 'current-slot'): raise Stop('the phone must run from slot a')
+        try: l = s.run('oem', 'rom', 'list')
+        except Stop: raise Stop('this Morpheus has no multi-boot (v21 or newer is needed)')
+        roms = {int(m.group(1)): m.group(2) for m in re.finditer(r'(\d): (?:Main|ROM \d), (\w+)', l)}
+        if 'tables: ok' not in l: raise Stop('the partition table needs a repair: restart the phone once')
+        if rom not in roms: raise Stop('there is no ROM %d on the phone: make it in Morpheus (Select ROM > ROM storage)' % rom)
+        if roms[rom] == 'active': raise Stop('ROM %d is active: switch to another ROM first' % rom)
+        if roms[rom] == 'incomplete': raise Stop('ROM %d has missing partitions' % rom)
+        return roms[rom]
+    def fetch(s, part, path, size=None):
+        """whole partition, or its first `size` bytes. lk publishes sizes for a few partitions only and the fastboot program
+        refuses the others, so those go through fbfetch.py (needs pyusb), as do parts of a partition"""
+        for i in range(3):              # lk's fetch sometimes breaks off
+            try:
+                if size is None: s.run('fetch', part, path); return
+                break
+            except Stop as e:
+                if 'Invalid partition size' in str(e):
+                    size = SIZES.get(re.sub('^r[2-7]_|_[ab]$', '', part))
+                    if not size: raise
+                    break
+                if i == 2: raise
+        here = os.path.dirname(os.path.abspath(__file__)); py = os.path.join(here, '..', '.venv', 'bin', 'python')
+        raw = os.environ.get('MORPHEUS_FBFETCH', '').split() or [py if os.path.exists(py) else sys.executable, '-I', os.path.join(here, 'fbfetch.py')]
+        for i in range(3):
+            r = subprocess.run(raw + [part, '0', str(size), path], capture_output=True, text=True)
+            if not r.returncode and os.path.exists(path) and os.path.getsize(path) == size: return
+        raise Stop('reading %s failed: %s' % (part, ((r.stderr or r.stdout).strip().splitlines() or ['?'])[-1]))
+    def flash(s, rom, part, path): s.run('flash', target(rom, part), path, show=True)
+
+def install(ph, rom, out, fw, work, keep, yes):
+    state = ph.check(rom); diff = []
+    borrow(ph, out, work); check(out)
+    for n, (sz, h) in fw.items():
+        t = os.path.join(work, 'fw.img')
+        try: ph.fetch(n + '_a', t, sz)
+        except Stop: continue
+        if os.path.getsize(t) < sz or sha(t, sz) != h: diff.append(n)
+    if diff: print('\nWARNING: this ROM was made for other firmware than the phone has: %s.\nThe phone keeps its own. The ROM may not start, or have no signal / sound / Bluetooth.' % ', '.join(diff))
+    print('\nROM %d (%s now) will be overwritten%s. Main is not touched.' % (rom, state, ', its data kept' if keep else ' and its data erased'))
+    print('Writes: ' + ', '.join(target(rom, n) for n in ['super'] + [n for n in BOOT if n in out] + ([] if keep else CLEAR)))
+    if not yes and input('Type "yes" to go on: ').strip() != 'yes': raise Stop('nothing was written')
+    zero = os.path.join(work, 'zero.img')
+    with open(zero, 'wb') as f: f.write(bytes(1 << 20))
+    ph.flash(rom, 'boot', zero)                     # from here until boot is written the ROM counts as empty
+    with open(zero, 'wb') as f: f.write(bytes(32 << 20))
+    if not keep:
+        for n in CLEAR: ph.flash(rom, n, zero)
+    for n in BOOT[:-1]:                             # nothing of the previous ROM stays behind
+        if n not in out: ph.flash(rom, n, zero if SIZES[n] > 32 << 20 else shrink(zero, work))
+    for n in ['super'] + [n for n in BOOT if n in out]:
+        ph.flash(rom, n, out[n])
+        print('  reading %s back ...' % target(rom, n)); z = os.path.getsize(out[n])
+        t = os.path.join(work, 'back.img'); ph.fetch(target(rom, n), t, z if n == 'super' else None); same = sha(t, z) == sha(out[n]); os.remove(t)
+        if not same: raise Stop('%s: read back differs. ROM %d is not usable; run this again' % (n, rom))
+    print('\nDone. ROM %d is installed: restart and choose it under Select ROM.' % rom)
+
+def shrink(zero, work):
+    t = os.path.join(work, 'zero1.img')
+    with open(t, 'wb') as f: f.write(bytes(1 << 20))
+    return t
+
+def main():
+    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    a.add_argument('zip'); a.add_argument('--rom', type=int, default=2, choices=range(2, 8)); a.add_argument('--prepare-only', action='store_true')
+    a.add_argument('--keep-data', action='store_true'); a.add_argument('--no-firmware-check', action='store_true'); a.add_argument('--yes', action='store_true', help="don't ask")
+    a.add_argument('--work', help='folder for the unpacked images (default: next to the zip)'); a.add_argument('-s', '--serial'); o = a.parse_args()
+    work = None
+    try:
+        ph = Phone(o.serial)
+        if not o.prepare_only: ph.check(o.rom)      # before the long unpacking
+        work = o.work or tempfile.mkdtemp(prefix='morpheus-rom-', dir=os.path.dirname(os.path.abspath(o.zip))); os.makedirs(work, exist_ok=True)
+        if shutil.disk_usage(work).free < 2*SUPER_SIZE + (1 << 30): print('NOTE: little free space on this disk, up to 21 GB may be needed')
+        out, skip, fw = prepare(o.zip, work); miss = [n for n in BORROW if n not in out]
+        if miss: print('\nNot in the zip, the running ROM\'s copy will be used: ' + ', '.join(miss))
+        print('\nUsed:    ' + ', '.join(out)); print('Skipped: ' + (', '.join(skip) or 'nothing'))
+        if o.prepare_only: print('Images are in ' + work); work = None; return 0
+        install(ph, o.rom, out, {} if o.no_firmware_check else fw, work, o.keep_data, o.yes); return 0
+    except (Stop, zipfile.BadZipFile, OSError) as e: print('STOPPED: %s' % e, file=sys.stderr); return 1
+    finally:
+        if work and not o.work: shutil.rmtree(work, ignore_errors=True)
+if __name__ == '__main__': sys.exit(main())

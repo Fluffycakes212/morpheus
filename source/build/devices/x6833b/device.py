@@ -23,11 +23,11 @@ IN_V6 = BASE_SHA                                                         # build
 IN_V8 = "51821894"                                                       # add_fastboot_boot.py (v6)
 IN_V11 = "7882a296"                                                      # add_fastboot_fetch.py (v8)
 IN_MORPHEUS = "4be5d2b4"                                                 # build_morpheus.py (v11)
-IN_NOBLOW = {"1fc20679": "v15", "a82c2c4a": "v15-font8", "77602eb6": "v15s-font8"}
-IN_FREESPACE = {"edb7cdd7": "v16-font8", "55040578": "v16s-font8"}
+IN_NOBLOW = {"1fc20679": "v15", "a82c2c4a": "v15-font8", "77602eb6": "v15s-font8", "067f1a76": "v15m-font8", "ab73dea5": "rel15"}
+IN_FREESPACE = {"edb7cdd7": "v16-font8", "55040578": "v16s-font8", "d2aa1e21": "v16m-font8", "badb71f6": "rel16"}
 IN_SDCARD = {"ce2395e9": "v17-font8"}
-IN_SDCARD_STORAGE = {"a1254b37": "v17s-font8"}
-IN_VENDORBOOT = {"c473eb43": "v19-font8"}                                # add_vendorboot.py
+IN_SDCARD_STORAGE = {"a1254b37": "v17s-font8", "ae9414c5": "v17m-font8", "96190a51": "rel17"}
+IN_VENDORBOOT = {"c473eb43": "v19-font8", "7de9516d": "v21sd-font8", "91b3d29d": "relsd"}                                # add_vendorboot.py
 
 # ---------------- lk functions ----------------
 DETECT_KEY = 0x1cb30        # detect_key(k): 0 VOL up, 1 VOL down, 2 POWER; nonzero = held
@@ -175,4 +175,5 @@ LK_SYMS = dict(memset=MEMSET, memcpy=MEMCPY, snprintf=SNPRINTF, lk_printf=PRINTF
                mmc_bio_register=MMC_BIO_REGISTER, emmc_host=EMMC_HOST, emmc_card=EMMC_CARD,
                msdc_src_hz_tbl=MSDC_SRC_HZ_TBL, slot_suffix=GET_SUFFIX, vmm_alloc_physical=VMM_ALLOC_PHYSICAL,
                kernel_aspace=KERNEL_ASPACE, detect_key=DETECT_KEY, wdt_kick=WDT_KICK, mmc_cmd=MMC_CMD,
-               get_serial=GET_SERIAL, get_vbat=GET_VBAT, cur_ms=CURTIME)
+               get_serial=GET_SERIAL, get_vbat=GET_VBAT, cur_ms=CURTIME,
+               platform_halt=HALT)

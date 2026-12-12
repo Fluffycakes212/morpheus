@@ -55,6 +55,9 @@ struct bk {                     /* one partition in a backup (BACKUP.TXT) */
 	u8 sha[32];
 	u32 nfile;              /* pieces: MB<idx><piece>.BIN */
 	int present;
+#ifdef MORPHEUS_MULTI
+	u32 rom;                /* which ROM it came from (the same in all entries): 1 = Main */
+#endif
 };
 struct prog {                   /* progress callback: what the screen shows */
 	void (*cb)(struct prog *p);
@@ -66,7 +69,11 @@ struct prog {                   /* progress callback: what the screen shows */
 	u8 *st;
 };
 #define MAXSET 32                       /* backups listed (folders MORPHEUS/BACKUP01..99) */
-struct bset { u32 num, dir, nparts, ok; u64 bytes; int mine; };   /* ok = BACKUP.TXT readable */
+struct bset { u32 num, dir, nparts, ok; u64 bytes; int mine;      /* ok = BACKUP.TXT readable */
+#ifdef MORPHEUS_MULTI
+	u32 rom;
+#endif
+};
 u64 part_size(const char *name);
 const char *backup_sets(struct bset *s, u32 *n, char *msg);        /* newest first */
 const char *backup_run(u32 mask, struct prog *pg, char *msg, u32 *num);   /* into a new BACKUPnn */

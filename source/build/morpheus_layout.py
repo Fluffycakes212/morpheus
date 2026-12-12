@@ -88,6 +88,17 @@ if STORAGE:
     ITEMS.insert(STORE, "External storage")
     DESCS.insert(STORE, "none")
     SOON_MASK = 0x3E0
+# MORPHEUS_MULTI=1 (v21+, needs MORPHEUS_STORAGE=1): "Select ROM" as the second BOOT OPTIONS item. The storage code
+# fills in "start <ROM>" and "<n> installed" at run time.
+MULTI = _os.environ.get('MORPHEUS_MULTI', '0') == '1'
+ROMSEL = None
+if MULTI:
+    assert STORAGE, "MORPHEUS_MULTI needs MORPHEUS_STORAGE=1"
+    ROMSEL = 1
+    ITEMS.insert(ROMSEL, "Select ROM")
+    DESCS.insert(ROMSEL, "not available")
+    N_START, STORE, SOON_MASK = 6, 6, 0x7C0
+I_RECOVERY, I_REBOOT, I_OFF = (2, 4, 5) if MULTI else (1, 3, 4)
 ROW_DY = 48
 LABEL1_Y = 628
 ITEM_Y = [LABEL1_Y + 54 + ROW_DY*i for i in range(N_START)]
@@ -101,6 +112,7 @@ DESC_X = 560                 # same column as the fastboot command descriptions
 # actions: 0 normal, 1 recovery (mode 2), 2 fastboot (mode 0x63), 3 reboot, 4 power off
 # boot log: what the LOG shows after a choice, held BOOT_HOLD_US before lk goes on
 ACTS = ["Booting Android", "Booting recovery", "Entering fastboot mode", "Rebooting", "Powering off"]
+if MULTI: ACTS.insert(ROMSEL, "")
 S_AUTO = "No key pressed: auto boot"
 BOOT_HOLD_US = 800000
 
@@ -111,7 +123,7 @@ TBAR_X, TBAR_Y, TBAR_W, TBAR_H = 72, TMR_Y + 54, W - 144, 28    # 2 px outline
 TBIN = 6                                              # inner fill inset
 TBIN_X, TBIN_Y, TBIN_W, TBIN_H = TBAR_X + TBIN, TBAR_Y + TBIN, TBAR_W - 2*TBIN, TBAR_H - 2*TBIN
 TCLR_X, TCLR_Y, TCLR_W, TCLR_H = 60, TMR_Y, W - 120, TBAR_Y + TBAR_H - TMR_Y   # cleared before each redraw
-S_TMR = "Booting in %ds . Normal boot"
+S_TMR = "Booting in %ds . %s" if MULTI else "Booting in %ds . Normal boot"
 TMR_STEP = 100               # the bar moves in 100 ms steps (10 redraws/s keeps the key loop quick)
 S_TSTOP = "Auto boot stopped"
 S_TCRASH = "Auto boot off: last boot crashed"
@@ -135,7 +147,8 @@ def subtitle(t, y=352):
             ('fill', FRAME, 60, y + 17, (W - w)//2 - 90, 3),
             ('fill', FRAME, (W + w)//2 + 30, y + 17, (W - w)//2 - 90, 3)]
 LINE2 = "Vanguard-v1.2-Fenrir-X6833B-H894"
-VER = "Morpheus v1"
+REL = _os.environ.get('MORPHEUS_REL', '')          # release number, 2.1 and up (build/build_rel.sh)
+VER = "Morpheus " + REL if REL else "Morpheus v1"
 HEADER = [
     ('text', LABEL, (W - tw(LINE2, 2))//2, 404, 2, 0, LINE2),
     *[('box', FRAME, x, CHIP_Y, CHIP_W, CHIP_H) for x in CHIP_X],
