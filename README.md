@@ -103,26 +103,17 @@ machine: only the running ROM's partitions carry the normal names (`boot_a`, `su
 How a start works:
 
 ```mermaid
+%%{init: {"flowchart": {"nodeSpacing": 25, "rankSpacing": 25}}}%%
 flowchart TD
-    A[Power on]:::phone --> B[Preloader]:::phone
-    B --> S{"Which slot is set?"}:::ask
-    S -- a --> LA["lk_a: Morpheus"]:::morph
-    S -- b --> LB["lk_b: Morpheus"]:::morph
-    LA --> T{"Partition table OK?"}:::ask
-    LB --> T
-    T -- No --> R["Repair from the good copy"]:::morph
-    R --> M[Boot menu]:::morph
-    T -- Yes --> M
-    M --> C{"Change the ROM?"}:::ask
-    C -- No --> L["Load the active ROM:<br/>boot, super, userdata"]:::good
-    L --> Z[Android starts]:::good
-    C -- Yes --> P{"On slot a?"}:::ask
-    P -- No --> X["Refused, nothing is changed:<br/>see the slot b note"]:::stop
-    P -- Yes --> I{"ROM installed?"}:::ask
-    I -- No --> N["Can't be selected:<br/>install it from the PC"]:::stop
-    I -- Yes --> W["Swap the partition names<br/>(no data is moved)"]:::morph
-    W --> Q[Restart]:::phone
-    Q --> B
+    A[Power on]:::phone --> B["Morpheus<br/>lk_a or lk_b"]:::morph
+    B --> T{"Table OK?"}:::ask
+    T -- No --> R[Repair]:::morph --> C
+    T -- Yes --> C{"Change ROM?"}:::ask
+    C -- No --> Z["Start the active ROM"]:::good
+    C -- Yes --> P{"Slot a and<br/>installed?"}:::ask
+    P -- No --> X[Refused]:::stop
+    P -- Yes --> W["Swap names,<br/>restart"]:::morph
+    W --> B
 
     classDef phone fill:#424242,stroke:#9e9e9e,color:#ffffff
     classDef morph fill:#1e5aff,stroke:#0b2e99,color:#ffffff
@@ -131,7 +122,8 @@ flowchart TD
     classDef stop fill:#c62828,stroke:#6d1010,color:#ffffff
 ```
 
-The graph assumes Morpheus is on both `lk_a` and `lk_b`. With no key pressed for 10 seconds the active ROM starts; after a crash
+"Table" is the partition table; switching only swaps partition names, no data is moved. The graph assumes Morpheus is on both
+`lk_a` and `lk_b`. With no key pressed for 10 seconds the active ROM starts; after a crash
 the menu waits.
 
 > [!NOTE]
