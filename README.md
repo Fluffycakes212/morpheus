@@ -22,6 +22,14 @@ before flashing.
   <img src="6_fastboot.png" width="250" alt="Fastboot mode">
 </p>
 
+> [!NOTE]
+> **From the developer**
+>
+> This came from boredom and a lot of custom ROM testing. I got tired of wiping my data each time, so I built this. It has multiple
+> ROMs so you can backtrack what you did without the need to format data.
+>
+> Don't rely on knowledge being spoon-fed to you.
+
 ## Tested on
 | | |
 |---|---|
