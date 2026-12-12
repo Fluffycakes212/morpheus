@@ -42,7 +42,7 @@ before flashing.
 >
 > This is my first ever project, so please go easy on me. I'm still learning, and feedback and bug reports are always welcome.
 >
-> I'm just sharing quality-of-life mods. Enjoy!
+> I'm just sharing quality-of-life mods. Enjoy! UwU 😊
 
 ## Tested on
 | | |
