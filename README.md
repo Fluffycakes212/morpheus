@@ -13,18 +13,13 @@ before flashing.
 
 <p align="center">
   <img src="1_boot_manager.png" width="250" alt="Boot manager">
-  <img src="2_external_storage.png" width="250" alt="External storage">
-  <img src="3_sd_card.png" width="250" alt="SD card">
+  <img src="2_select_rom.png" width="250" alt="Select ROM">
+  <img src="3_split_storage.png" width="250" alt="Split storage">
 </p>
 <p align="center">
-  <img src="7_select_rom.png" width="250" alt="Select ROM">
-  <img src="8_split_storage.png" width="250" alt="Split storage">
-  <img src="9_switching_rom.png" width="250" alt="Switching ROM">
-</p>
-<p align="center">
-  <img src="4_backup_pick.png" width="250" alt="Pick partitions to back up">
-  <img src="5_backing_up.png" width="250" alt="Backing up">
-  <img src="6_restore_choose_backup.png" width="250" alt="Choose a backup to restore">
+  <img src="4_backup.png" width="250" alt="Back up partitions">
+  <img src="5_restore.png" width="250" alt="Restore a backup">
+  <img src="6_fastboot.png" width="250" alt="Fastboot mode">
 </p>
 
 ## Tested on
@@ -144,7 +139,7 @@ Check the image against `SHA256SUMS` before flashing. Version names: 1.0 = v19, 
 |---|---|
 | `source/` | Build scripts, C code, tests, emulator, docs (see `source/README.md`) |
 | `LICENSE` | AGPL-3.0 |
-| `1_…png` to `9_…png` | The screens (1080x2460) |
+| `1_…png` to `6_…png` | The screens (1080x2460) |
 | `CHANGELOG.md` | Versions |
 | `SHA256SUMS` | Checksum of the 2.1 lk image |
 
