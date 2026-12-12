@@ -48,7 +48,8 @@ Older backups without the line count as Main's.
 ## Installing a ROM
 `tools/morpheus_install.py ROM.zip --rom 2` (phone in fastboot, ROM 2 not active). Full payload.bin OTAs or image packages with
 super.img, or recovery zips with system.img.zst ... (their script is never run; a missing dtbo / vbmeta is copied from the running
-ROM). lk publishes sizes for few partitions, so the other ones are read with `tools/fbfetch.py` (pyusb). Writes only r<N>_ names from a fixed list, boot last. Compares the zip's firmware with the phone's and warns.
+ROM). lk publishes sizes for few partitions, so the other ones are read with `tools/fbfetch.py` (pyusb). Writes only r<N>_ names from a fixed list, boot last
+(`--rom 1 --keep-data` = update of the active Main: super + the slot a boot partitions, never metadata / userdata; not run on a phone yet). Compares the zip's firmware with the phone's and warns.
 
 ## Tests
 - `test/test_multiboot.py IMAGE out/v21sd-font8.bin.ovl.json`: engine on a copy of the phone's real table (`test/fixtures/`); results

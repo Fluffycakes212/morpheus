@@ -75,7 +75,7 @@ for n, gr, at, ex in m['parts']: f.seek(0); d[n] = b''.join((f.seek(a*512), f.re
 check('recovery zip: super holds the images', all(d[n + '_a'] == x for n, x in E.items()) and {g for _, g, _, _ in m['parts']} == {'main_a', 'main_b'})
 for what, x, want in (('damaged .zst', {'vendor.img.zst': RF['vendor.img.zst'][:5000]}, 'damaged'), ('system not a file system', {'system.img.zst': zs(blob(9000))}, 'neither'), ('no boot', {'boot.img.zst': None}, 'no boot')):
     r, e = prep(mkzip('X6833B-bad.zip', {k: v for k, v in dict(RF, **x).items() if v is not None})); check('recovery zip refused: ' + what, r is None and want in e, e)
-for bad in ((1, 'boot'), (8, 'boot'), (2, 'lk'), (2, 'nvram')):
+for bad in ((1, 'userdata'), (1, 'metadata'), (1, 'lk'), (0, 'boot'), (8, 'boot'), (2, 'lk'), (2, 'nvram')):
     try: M.target(*bad); ok = False
     except AssertionError: ok = True
     check('target%s refused' % (bad,), ok)
@@ -118,6 +118,22 @@ r, l = tool(rec, '--yes'); g = lambda n: open(T + '/P_r2_' + n, 'rb').read()
 check('recovery zip installed: dtbo + vbmeta from the running ROM, verity off, only r2_ written', r.returncode == 0 and all(x.startswith('r2_') for x in l) and g('dtbo') == P['dtbo'] and g('vbmeta') == BV[:120] + b'\0\0\0\3' + BV[124:] and l[-1] == 'r2_boot', (r.stderr, l))
 open(T + '/P_tee_a', 'wb').write(bytes(9000)); r, l = tool(ota, '--yes', '--keep-data')
 check('--keep-data: data untouched; other firmware gives a warning', r.returncode == 0 and 'r2_userdata' not in l and 'r2_metadata' not in l and 'WARNING' in r.stdout and 'tee' in r.stdout, r.stdout)
+# ---- Main ----
+A2 = dict(roms=['1: Main, ready, x', '2: ROM 2, active, x', 'tables: ok']); R1 = ['--rom', '1', '--keep-data', '--yes']
+def keepsafe():                             # partitions an update of Main must never change
+    for n in ('userdata', 'metadata', 'lk_a', 'r2_boot', 'r2_super', 'r2_userdata'): open(T + '/P_' + n, 'wb').write(b'KEEP ' + n.encode())
+safe = lambda: all(open(T + '/P_' + n, 'rb').read() == b'KEEP ' + n.encode() for n in ('userdata', 'metadata', 'lk_a', 'r2_boot', 'r2_super', 'r2_userdata'))
+W1 = {'super'} | {n + '_a' for n in M.BOOT}; open(T + '/P_tee_a', 'wb').write(P['tee'] + bytes(4096)); pm = lambda n: open(T + '/P_' + n, 'rb').read()
+keepsafe(); r, l = tool(ota, *R1)
+check('Main: full OTA updates slot a, boot blanked first and written last', r.returncode == 0 and set(l) == W1 and l[0] == l[-1] == 'boot_a' and l.count('boot_a') == 2 and all(pm(n + '_a') == P[n] for n in M.BOOT), (r.stderr, l))
+check('Main: data, metadata, lk and ROM 2 untouched', safe())
+for n in M.BORROW: open(T + '/P_%s_a' % n, 'wb').write(BV if n == 'vbmeta' else P[n])
+r, l = tool(rec, *R1); check('Main: recovery zip writes boot, vendor_boot, super, vbmeta (verity off) only', r.returncode == 0 and set(l) == {'boot_a', 'vendor_boot_a', 'super', 'vbmeta_a'} and pm('vbmeta_a') == BV[:120] + b'\0\0\0\3' + BV[124:] and safe(), (r.stderr, l))
+r, l = tool(rec, *R1); check('Main: vbmeta that is already right is not written again', r.returncode == 0 and set(l) == {'boot_a', 'vendor_boot_a', 'super'} and safe(), (r.stderr, l))
+for what, a, st, want in (('Main without --keep-data', [ota, '--rom', '1', '--yes'], {}, 'add --keep-data'), ('Main not active', [ota] + R1, A2, 'must be the active'), ('Main, answer "no"', [ota] + R1[:-1], {}, 'nothing was written')):
+    r, l = tool(*a, **st); check('%s: stops, nothing written' % what, r.returncode == 1 and want in r.stderr and not l and safe(), (r.stderr, l))
+r, l = tool(ota, *R1, corrupt='super'); check('Main: super read back differs: stops before boot is written', r.returncode == 1 and "Main can't start now" in r.stderr and l.count('boot_a') == 1 and safe(), (r.stderr, l))
+r, l = tool(ota, *R1); check('Main: running it again finishes the update', r.returncode == 0 and l[-1] == 'boot_a' and pm('boot_a') == P['boot'] and safe(), (r.stderr, l))
 for what, a, st, want in (('USB reader missing', [ota, '--yes'], dict(noreader=1), 'No backend'), ('answer "no"', [ota], {}, 'nothing was written'), ('ROM not on the phone', [ota, '--rom', '3', '--yes'], {}, 'no ROM 3'), ('other phone', [ota, '--yes'], dict(product='x678b'), 'not an X6833B'),
     ('ROM 2 active', [ota, '--yes'], dict(roms=['2: ROM 2, active, x', 'tables: ok']), 'active'), ('table not ok', [ota, '--yes'], dict(roms=['2: ROM 2, ready, x', 'tables: NOT ok']), 'repair')):
     r, l = tool(*a, **st); check('%s: stops, nothing written' % what, r.returncode == 1 and want in r.stderr and not l, (r.stderr, l))

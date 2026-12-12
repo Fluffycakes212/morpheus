@@ -100,31 +100,7 @@ machine: only the running ROM's partitions carry the normal names (`boot_a`, `su
 > **The first split ERASES all apps, photos and files of your main ROM.** Back them up to a PC first. Splitting again later
 > erases them again. Switching between ROMs does not erase anything.
 
-How a start works:
-
-```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 25, "rankSpacing": 25}}}%%
-flowchart TD
-    A[Power on]:::phone --> B["Morpheus<br/>lk_a or lk_b"]:::morph
-    B --> T{"Table OK?"}:::ask
-    T -- No --> R[Repair]:::morph --> C
-    T -- Yes --> C{"Change ROM?"}:::ask
-    C -- No --> Z["Start the active ROM"]:::good
-    C -- Yes --> P{"Slot a and<br/>installed?"}:::ask
-    P -- No --> X[Refused]:::stop
-    P -- Yes --> W["Swap names,<br/>restart"]:::morph
-    W --> B
-
-    classDef phone fill:#424242,stroke:#9e9e9e,color:#ffffff
-    classDef morph fill:#1e5aff,stroke:#0b2e99,color:#ffffff
-    classDef ask fill:#ffb300,stroke:#8a6100,color:#000000
-    classDef good fill:#1b7f3b,stroke:#0d4420,color:#ffffff
-    classDef stop fill:#c62828,stroke:#6d1010,color:#ffffff
-```
-
-"Table" is the partition table; switching only swaps partition names, no data is moved. The graph assumes Morpheus is on both
-`lk_a` and `lk_b`. With no key pressed for 10 seconds the active ROM starts; after a crash
-the menu waits.
+With no key pressed for 10 seconds the active ROM starts; after a crash the menu waits.
 
 > [!NOTE]
 > **Slot b:** multi-boot works from slot a only. On slot b Morpheus refuses to split, add, delete or switch ROMs and changes nothing.
@@ -152,9 +128,58 @@ the menu waits.
 - **Switch:** Select ROM > choose one > Switch. The phone restarts into it.
 - A power cut during a partition table change is repaired at the next start (there are two copies of the table).
 
+#### What is ignored in a ROM zip
+The installer takes only the ROM itself: `boot`, `init_boot`, `vendor_boot`, `dtbo`, `vbmeta`, `vbmeta_system`, `vbmeta_vendor` and
+`super` (system, system_ext, product, vendor, odm ...). Everything else in the zip is skipped:
+
+| Ignored in the zip | What it is |
+|---|---|
+| `lk`, `fenrir.bin` | Bootloader; Morpheus lives here |
+| `preloader` | First boot stage |
+| `pgpt` / partition table, `boot_para` | Storage layout, holds the split |
+| `tee`, `gz` | Security system |
+| `scp`, `sspm`, `spmfw`, `mcupm`, `dpm`, `pi_img`, `tkv`, `dram_para` | Chip firmware and memory settings |
+| `md1img` | Modem (mobile network) |
+| `connsys_bt`, `connsys_wifi`, `connsys_gnss` | Bluetooth, Wi-Fi and GPS firmware |
+| `logo` | Boot logo |
+| `nvram`, `nvdata`, `nvcfg`, `protect1`, `protect2`, `proinfo`, `persist` | IMEI, calibration and device data |
+| `seccfg`, `sec1`, `efuse`, `otp`, `frp` | Lock state, security and Google lock |
+| `misc`, `para`, `expdb`, `tranfs` | Boot messages, logs and vendor data |
+| `metadata`, `userdata` | Data in the zip is not used |
+| Everything for slot b (`*_b`) | Multi-boot uses slot a only |
+
+> [!IMPORTANT]
+> **Changes a ROM brings to these partitions do not take effect.** The phone keeps its own copies and all ROMs share them. For
+> example, a new modem, Wi-Fi firmware or boot logo in the zip is not installed. If the zip was made for other firmware than the
+> phone has, the installer warns you when it can compare them: such a ROM may not start, or have no signal, sound or Bluetooth.
+>
+> This protection is only in the PC installer. Flashing the zip from recovery or with another tool can overwrite these partitions.
+
+#### Updating
+Back up your files to a PC first. The zip must be a newer version of the **same** ROM. An update of a ROM without erasing its data is
+**tested with a simulated phone only**, not on a real one yet.
+
+**Main:**
+1. Make Main the active ROM (Select ROM), on slot a, with no built-in system update waiting. Go to fastboot.
+2. Run the installer and type `yes`:
+
+       python3 source/tools/morpheus_install.py NEW-ROM.zip --rom 1 --keep-data
+
+3. `fastboot reboot`.
+
+It writes `super` and Main's boot partitions in slot a, never its `userdata` or `metadata`, and reads everything back. If it stops half
+way, Main can't start: run the same command again. Don't accept "Factory data reset" in recovery.
+
+**An extra ROM** (here ROM 2): make another ROM active, go to fastboot, then
+
+    python3 source/tools/morpheus_install.py NEW-ROM.zip --rom 2 --keep-data
+
+**Morpheus:** flash the new file to `lk_a` and `lk_b`. The split and all data stay. Don't go back to 1.0 or 1.1 after a split: they
+can't switch ROMs.
+
 **Don't:**
 - don't flash a ROM zip from recovery if it contains an lk (`fenrir.bin`, `lk.img`): it replaces Morpheus;
-- don't use a ROM's built-in updater (it writes the other slot; multi-boot works from slot a only);
+- don't use a ROM's built-in updater (it writes the other slot; multi-boot works from slot a only), see [Updating](#updating);
 - don't flash a stock package with a PC flash tool (it contains its own partition table);
 - don't use Factory reset in a ROM's Settings: the ROMs share one security chip area. Use `fastboot oem rom wipe <n> yes`.
 
@@ -168,7 +193,7 @@ From [Releases](https://github.com/Fluffycakes212/morpheus/releases/latest):
 | File | What |
 |---|---|
 | `morpheus-2.1-x6833b.bin` | Current version |
-| `morpheus-installer.zip` | PC tool that installs a ROM zip into an extra ROM |
+| `morpheus-installer.zip` | PC tool that installs a ROM zip into an extra ROM, or updates Main |
 | `morpheus-2.1-source.zip` | Source code and build script |
 
 Check the image against `SHA256SUMS` before flashing. Version names: 1.0 = v19, 1.1 = v20, 2.0 = v21 (not released).

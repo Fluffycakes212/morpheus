@@ -1,10 +1,10 @@
 # Morpheus ROM installer
 
-Puts a ROM zip into an extra ROM (ROM 2..7) of an Infinix Note 30 (X6833B) with Morpheus 2.0 or newer.
+Puts a ROM zip into an extra ROM (ROM 2..7), or updates Main (ROM 1), of an Infinix Note 30 (X6833B) with Morpheus 2.0 or newer.
 Keep `morpheus_install.py` and `fbfetch.py` in the same folder. Don't extract the ROM zip.
 
-**Before:** split the storage on the phone (Select ROM > ROM storage; the first split ERASES the main ROM's data). The ROM you
-install into must not be the active one. Up to 21 GB of free space is needed on the PC.
+**Before:** split the storage on the phone (Select ROM > ROM storage; the first split ERASES the main ROM's data). The extra ROM
+you install into must not be the active one. Up to 21 GB of free space is needed on the PC.
 
 ## Linux
     sudo apt install fastboot zstd python3-usb
@@ -21,12 +21,21 @@ install into must not be the active one. Up to 21 GB of free space is needed on 
 
 The tool checks the phone and its USB reader before it writes anything, and asks you to type `yes`.
 
+## Updating Main (tested with a simulated phone only)
+Back up your files. Main must be the active ROM, on slot a, with no built-in system update waiting, and the zip a newer version of the
+same ROM:
+
+    python3 morpheus_install.py NEW-ROM.zip --rom 1 --keep-data
+
+Main's `userdata` and `metadata` are never written. If it stops half way, Main can't start: run the same command again.
+
 ## Options
 | Option | What it does |
 |---|---|
-| `--rom N` | which ROM to overwrite (2 if left out) |
+| `--rom N` | which ROM to overwrite (2 if left out); 1 = update Main, only with `--keep-data` |
 | `--keep-data` | update the same ROM without erasing its data |
 | `--prepare-only` | only unpack and check the zip, no phone needed |
 
-It writes only the `rN_...` partitions, never lk, preloader, modem or the main ROM. If it stops half way, run it again: that ROM
-counts as empty until the last step. Then restart and choose the ROM under Select ROM.
+For an extra ROM it writes only the `rN_...` partitions; for Main only `super` and the boot partitions of slot a. Never lk, preloader,
+modem or other firmware: changes a ROM zip brings there do not take effect (list in the main README). If it stops half way, run it again: that ROM
+can't start until the last step is done. Then restart and choose the ROM under Select ROM.

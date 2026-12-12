@@ -4,10 +4,11 @@
   morpheus_install.py ROM.zip                 prepare the images and flash them into ROM 2 (asks before writing)
   morpheus_install.py ROM.zip --rom 3         ... into ROM 3
   morpheus_install.py ROM.zip --prepare-only  only build the images (no phone needed)
+  morpheus_install.py ROM.zip --rom 1 --keep-data   update Main (must be the active ROM); its data is never erased
   --keep-data        don't clear that ROM's data (update of the same ROM)
   --no-firmware-check  skip the comparison of the zip's firmware with the phone's
 
-Only these partitions are ever written, always under the name r<N>_...: boot init_boot vendor_boot dtbo vbmeta
+Only these partitions are ever written, under the name r<N>_... (Main: the slot a ones and super, never its metadata / userdata): boot init_boot vendor_boot dtbo vbmeta
 vbmeta_system vbmeta_vendor super (metadata and userdata are cleared). lk, preloader, modem, tee, logo and everything
 else in the zip is listed as skipped. Zips: full OTA (payload.bin), a package of *.img files with super.img, or a recovery
 zip with system.img.zst, vendor.img.zst ... (its script is never run; a missing dtbo / vbmeta is copied from the running ROM).
@@ -225,6 +226,14 @@ def prepare_recovery(z, files, work):
     for t in imgs.values(): os.remove(t)
     return out, sorted(files)
 
+def borrow_main(ph, out, work):
+    """update of Main from a zip without vbmeta: Main keeps its own dtbo and vbmeta_*; vbmeta only gets verity / verification off"""
+    if 'vbmeta' in out: return
+    t = os.path.join(work, 'vbmeta.img'); ph.fetch('vbmeta_a', t)
+    with open(t, 'r+b') as f:
+        f.seek(120); v = struct.unpack('>I', f.read(4))[0]
+        if v & 3 != 3: f.seek(120); f.write(struct.pack('>I', v | 3)); out['vbmeta'] = t
+
 def borrow(ph, out, work):
     """dtbo + vbmeta of the running ROM for a zip without them; verity / verification off, as such a zip's own script does"""
     for n in BORROW:
@@ -310,6 +319,9 @@ def check(out, lent=()):
 # ---------- phone ----------
 def target(rom, part):
     """the only place that makes partition names for writing"""
+    if rom == 1:                                # Main, while it is the active ROM: never its data
+        assert part in BOOT or part == 'super', part
+        return part if part == 'super' else part + '_a'
     assert rom in range(2, 8) and (part in BOOT or part in CLEAR or part == 'super'), part
     return 'r%d_%s' % (rom, part)
 
@@ -330,6 +342,9 @@ class Phone:
         roms = {int(m.group(1)): m.group(2) for m in re.finditer(r'(\d): (?:Main|ROM \d), (\w+)', l)}
         if 'tables: ok' not in l: raise Stop('the partition table needs a repair: restart the phone once')
         if rom not in roms: raise Stop('there is no ROM %d on the phone: make it in Morpheus (Select ROM > ROM storage)' % rom)
+        if rom == 1:
+            if roms[1] != 'active': raise Stop('Main must be the active ROM: choose it in Morpheus (Select ROM) first')
+            return 'active'
         if roms[rom] == 'active': raise Stop('ROM %d is active: switch to another ROM first' % rom)
         if roms[rom] == 'incomplete': raise Stop('ROM %d has missing partitions' % rom)
         return roms[rom]
@@ -362,30 +377,36 @@ class Phone:
 
 def install(ph, rom, out, fw, work, keep, yes):
     state = ph.check(rom); diff = []
-    borrow(ph, out, work); check(out)
+    if rom == 1: borrow_main(ph, out, work); check(out, BORROW)
+    else: borrow(ph, out, work); check(out)
     for n, (sz, h) in fw.items():
         t = os.path.join(work, 'fw.img')
         try: ph.fetch(n + '_a', t, sz)
         except Stop: continue
         if os.path.getsize(t) < sz or sha(t, sz) != h: diff.append(n)
     if diff: print('\nWARNING: this ROM was made for other firmware than the phone has: %s.\nThe phone keeps its own. The ROM may not start, or have no signal / sound / Bluetooth.' % ', '.join(diff))
-    print('\nROM %d (%s now) will be overwritten%s. Main is not touched.' % (rom, state, ', its data kept' if keep else ' and its data erased'))
-    print('Writes: ' + ', '.join(target(rom, n) for n in ['super'] + [n for n in BOOT if n in out] + ([] if keep else CLEAR)))
+    if rom == 1: print('\nMain will be updated. Its apps and files are not erased, the other ROMs are not touched.\n'
+                       'The zip must be a newer version of the same ROM. Back up your files first.')
+    else: print('\nROM %d (%s now) will be overwritten%s. Main is not touched.' % (rom, state, ', its data kept' if keep else ' and its data erased'))
+    print('Writes: ' + ', '.join(target(rom, n) for n in ['super'] + [n for n in BOOT if n in out] + ([] if keep or rom == 1 else CLEAR)))
     if not yes and input('Type "yes" to go on: ').strip() != 'yes': raise Stop('nothing was written')
     zero = os.path.join(work, 'zero.img')
     with open(zero, 'wb') as f: f.write(bytes(1 << 20))
-    ph.flash(rom, 'boot', zero)                     # from here until boot is written the ROM counts as empty
+    ph.flash(rom, 'boot', zero)                     # from here until boot is written the ROM can't start half updated
     with open(zero, 'wb') as f: f.write(bytes(32 << 20))
-    if not keep:
+    if not keep and rom != 1:
         for n in CLEAR: ph.flash(rom, n, zero)
     for n in BOOT[:-1]:                             # nothing of the previous ROM stays behind
-        if n not in out: ph.flash(rom, n, zero if SIZES[n] > 32 << 20 else shrink(zero, work))
+        if n not in out and rom != 1: ph.flash(rom, n, zero if SIZES[n] > 32 << 20 else shrink(zero, work))
     for n in ['super'] + [n for n in BOOT if n in out]:
         ph.flash(rom, n, out[n])
         print('  reading %s back ...' % target(rom, n)); z = os.path.getsize(out[n])
         t = os.path.join(work, 'back.img'); ph.fetch(target(rom, n), t, z if n == 'super' else None); same = sha(t, z) == sha(out[n]); os.remove(t)
-        if not same: raise Stop('%s: read back differs. ROM %d is not usable; run this again' % (n, rom))
-    print('\nDone. ROM %d is installed: restart and choose it under Select ROM.' % rom)
+        if not same: raise Stop('%s: read back differs. %s can\'t start now; run this again' % (n, name(rom)))
+    if rom == 1: print('\nDone. Main is updated: restart the phone (fastboot reboot).')
+    else: print('\nDone. ROM %d is installed: restart and choose it under Select ROM.' % rom)
+
+def name(rom): return 'Main' if rom == 1 else 'ROM %d' % rom
 
 def shrink(zero, work):
     t = os.path.join(work, 'zero1.img')
@@ -394,11 +415,12 @@ def shrink(zero, work):
 
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument('zip'); a.add_argument('--rom', type=int, default=2, choices=range(2, 8)); a.add_argument('--prepare-only', action='store_true')
+    a.add_argument('zip'); a.add_argument('--rom', type=int, default=2, choices=range(1, 8), help='1 = Main (update only), 2..7 = extra ROMs; default 2'); a.add_argument('--prepare-only', action='store_true')
     a.add_argument('--keep-data', action='store_true'); a.add_argument('--no-firmware-check', action='store_true'); a.add_argument('--yes', action='store_true', help="don't ask")
     a.add_argument('--work', help='folder for the unpacked images (default: next to the zip)'); a.add_argument('-s', '--serial'); o = a.parse_args()
     work = None
     try:
+        if o.rom == 1 and not o.keep_data and not o.prepare_only: raise Stop('Main can only be updated: add --keep-data')
         ph = Phone(o.serial)
         if not o.prepare_only:                      # before the long unpacking
             if not shutil.which('fastboot'): raise Stop('fastboot was not found: install the Android platform-tools and add their folder to PATH')
@@ -406,7 +428,7 @@ def main():
         work = o.work or tempfile.mkdtemp(prefix='morpheus-rom-', dir=os.path.dirname(os.path.abspath(o.zip))); os.makedirs(work, exist_ok=True)
         if shutil.disk_usage(work).free < 2*SUPER_SIZE + (1 << 30): print('NOTE: little free space on this disk, up to 21 GB may be needed')
         out, skip, fw = prepare(o.zip, work); miss = [n for n in BORROW if n not in out]
-        if miss: print('\nNot in the zip, the running ROM\'s copy will be used: ' + ', '.join(miss))
+        if miss: print('\nNot in the zip, %s: ' % ('Main keeps its own' if o.rom == 1 else 'the running ROM\'s copy will be used') + ', '.join(miss))
         print('\nUsed:    ' + ', '.join(out)); print('Skipped: ' + (', '.join(skip) or 'nothing'))
         if o.prepare_only: print('Images are in ' + work); work = None; return 0
         install(ph, o.rom, out, {} if o.no_firmware_check else fw, work, o.keep_data, o.yes); return 0
