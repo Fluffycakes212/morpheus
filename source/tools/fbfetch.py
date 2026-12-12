@@ -10,7 +10,9 @@ talks to lk directly over USB (pyusb, in .venv):
 lk's fetch takes "<name>:<offset>:<size>" (hex 0x.. or decimal), at most max-fetch-size (64 MB) per call;
 larger reads are split here.
 """
-import sys, usb.core, usb.util
+import os, sys
+sys.path.insert(1, os.path.join(os.path.dirname(os.path.abspath(__file__)), '_tools', 'lib'))     # packages fetched by morpheus_menu.py
+import usb.core, usb.util
 
 CHUNK = 0x4000000          # lk's max-fetch-size
 
@@ -66,6 +68,9 @@ def command(dev, cmd, sink=None, timeout=60000):
 
 def main():
     a = sys.argv[1:]
+    if a == ['--check']:        # does USB access work on this PC? (no phone needed)
+        print('OK: %d USB devices' % len(list(usb.core.find(find_all=True, backend=backend()))))
+        return
     dev = open_fastboot()
     if a[:1] == ['--cmd']:
         tag, text = command(dev, a[1])

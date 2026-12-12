@@ -116,7 +116,8 @@ With no key pressed for 10 seconds the active ROM starts; after a crash the menu
   20 GB data), so on a 256 GB phone 1 or 2 extra ROMs are comfortable.
 - **Split** (once, on the phone): Select ROM > ROM storage > Split storage. Needs a FAT32 microSD card (the old partition table
   is saved on it), battery above 30 % and slot a.
-- **Install a ROM** from the PC, with the phone in fastboot and ROM 2 not active:
+- **Install a ROM** from the PC, with the phone in fastboot. The easy way is the menu in `morpheus-installer.zip`: `morpheus.sh` on Linux,
+  `Morpheus.bat` on Windows. It sets up the PC by itself. Or with a command (ROM 2 not active):
 
       python3 source/tools/morpheus_install.py ROM.zip --rom 2
 
@@ -193,7 +194,8 @@ From [Releases](https://github.com/Fluffycakes212/morpheus/releases/latest):
 | File | What |
 |---|---|
 | `morpheus-2.1-x6833b.bin` | Current version |
-| `morpheus-installer.zip` | PC tool that installs a ROM zip into an extra ROM, or updates Main |
+| `morpheus-installer.zip` | PC menu that installs a ROM zip into an extra ROM or updates Main: `morpheus.sh` (Linux), `Morpheus.bat` (Windows, not tested yet) |
+| `morpheus-commands.txt` | All commands on one page |
 | `morpheus-2.1-source.zip` | Source code and build script |
 
 Check the image against `SHA256SUMS` before flashing. Version names: 1.0 = v19, 1.1 = v20, 2.0 = v21 (not released).

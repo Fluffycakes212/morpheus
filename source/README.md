@@ -33,6 +33,7 @@ Step-by-step guide: [`docs/PORTING.md`](docs/PORTING.md).
 | `build/sd/ovl/` | storage code (runs from the lk partition tail): SD setup, FAT32, SHA-256, backup/restore, screens |
 | `build/sd/ovl/gpt.c`, `rom.c` | multi-boot: partition table engine, its screens and `fastboot oem rom` |
 | `tools/morpheus_install.py` | PC tool: installs a ROM zip into an extra ROM |
+| `tools/morpheus_menu.py`, `morpheus.sh`, `Morpheus.bat` | menu for it, tests and sets up the PC |
 | `test/emu.py` | runs the real patched code in an emulator and compares every screen with the preview, pixel for pixel |
 | `test/test_*.py` | unit tests: fastboot boot/fetch, free space, SD card, backup/restore on FAT32 card images, multi-boot tables (every power-cut state), ROM installer. The partition table in `test/fixtures/` has made-up GUIDs; the preloader check is skipped (its code is not ours to share) |
 | `design/*_preview.py` | draw the screens on the PC (1080x2460 PNGs) |

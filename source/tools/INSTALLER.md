@@ -1,10 +1,23 @@
 # Morpheus ROM installer
 
 Puts a ROM zip into an extra ROM (ROM 2..7), or updates Main (ROM 1), of an Infinix Note 30 (X6833B) with Morpheus 2.0 or newer.
-Keep `morpheus_install.py` and `fbfetch.py` in the same folder. Don't extract the ROM zip.
+Keep all files in the same folder. Don't extract the ROM zip.
 
 **Before:** split the storage on the phone (Select ROM > ROM storage; the first split ERASES the main ROM's data). The extra ROM
 you install into must not be the active one. Up to 21 GB of free space is needed on the PC.
+
+## The easy way: the menu
+Phone in fastboot, connected by USB, then:
+- **Linux:** run `morpheus.sh` (right-click > Run as executable, or `./morpheus.sh` in a terminal)
+- **Windows:** double-click `Morpheus.bat` (**not tested on a real Windows PC yet**)
+
+It tests the PC and downloads what is missing into the folder `_tools` (fastboot from Google, packages from PyPI, on Windows Python from
+python.org; nothing is installed in the system). Then choose: show my ROMs, add a ROM, update a ROM, switch, erase a ROM's data, restart.
+It asks before it changes anything and never flashes lk. The menu is tested with a simulated phone only.
+
+On some Windows PCs the Google USB driver is needed: Device Manager > the phone > Update driver > "Android Bootloader Interface".
+
+The rest of this page is for typing the commands yourself.
 
 ## Linux
     sudo apt install fastboot zstd python3-usb

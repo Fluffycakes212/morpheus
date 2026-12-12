@@ -5,3 +5,5 @@ __pycache__/
 *.pyc
 # the Fenrir base lk (not ours to share)
 x6833b-fenrir.bin
+# downloaded by morpheus_menu.py
+_tools/

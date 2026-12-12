@@ -1,0 +1,34 @@
+MORPHEUS ROM INSTALLER - START HERE
+For the Infinix NOTE 30 (X6833B) with Morpheus 2.0 or newer. Experimental.
+
+BEFORE YOU START
+  1. Back up your files to a PC.
+  2. Split the storage on the phone (once):
+     Select ROM > ROM storage > Split storage
+     !! THIS ERASES ALL APPS, PHOTOS AND FILES ON MAIN !!
+  3. Download a ROM for the X6833B. Don't extract the ROM zip.
+  4. Have up to 21 GB free on the disk with the ROM zip.
+
+HOW TO USE
+  1. Extract this whole zip into a folder.
+  2. On the phone, choose Fastboot in the Morpheus menu.
+     Connect the USB cable.
+  3. Windows: double-click Morpheus.bat   (not tested on Windows yet)
+     Linux:   open a terminal in the folder and run ./morpheus.sh
+  4. The first start tests the PC and downloads what is missing
+     into the folder _tools (internet needed).
+  5. Choose 2 (Add a ROM), pick an EMPTY ROM and drag the ROM zip
+     into the window. Type yes when asked.
+  6. Wait for "Done". Choose 6 to restart the phone.
+  7. On the phone: Select ROM > your new ROM.
+
+A ROM marked "ready" already has a ROM: adding there ERASES it.
+
+IF THE PHONE IS NOT FOUND ON WINDOWS
+  Install the Google USB driver, then Device Manager > the phone >
+  Update driver > "Android Bootloader Interface".
+
+NEVER flash a ROM zip from recovery, a stock lk or a stock package.
+
+Guide: https://github.com/Fluffycakes212/morpheus
+You use this at your own risk.

@@ -16,6 +16,8 @@ Needs Python 3.8+, fastboot (platform-tools 34 or newer), pyusb, and for .zst fi
 Windows: pip install pyusb libusb-package zstandard"""
 import threading, sys, os, struct, hashlib, zipfile, bz2, lzma, argparse, subprocess, shutil, re, tempfile
 
+sys.path.insert(1, os.path.join(os.path.dirname(os.path.abspath(__file__)), '_tools', 'lib'))     # packages fetched by morpheus_menu.py
+
 BOOT = ['init_boot', 'vendor_boot', 'dtbo', 'vbmeta', 'vbmeta_system', 'vbmeta_vendor', 'boot']     # boot last: it marks the ROM as installed
 MAGIC = {'boot': b'ANDROID!', 'init_boot': b'ANDROID!', 'vendor_boot': b'VNDRBOOT', 'vbmeta': b'AVB0', 'vbmeta_system': b'AVB0',
          'vbmeta_vendor': b'AVB0', 'dtbo': b'\xd7\xb7\xab\x1e'}
