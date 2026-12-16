@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """morpheus-install: put a ROM zip into an extra ROM of a phone with Morpheus multi-boot (2.0 or newer).
-Phones: Infinix Note 30 (X6833B), Note 30 Pro (X678B).
+Phones: Infinix Note 30 (X6833B), Note 30 Pro (X678B); tablet: TECNO MegaPad 11 (T1101, experimental).
 
   morpheus_install.py ROM.zip                 prepare the images and flash them into ROM 2 (asks before writing)
   morpheus_install.py ROM.zip --rom 3         ... into ROM 3
@@ -30,7 +30,7 @@ CLEAR = ['metadata', 'userdata']
 SUPER_SIZE = 10175676416                    # X6833B; read from the phone when it is connected
 SIZES = {'boot': 64 << 20, 'vendor_boot': 64 << 20, 'init_boot': 8 << 20, 'dtbo': 8 << 20, 'vbmeta': 8 << 20,
          'vbmeta_system': 8 << 20, 'vbmeta_vendor': 8 << 20}
-PHONES = {'x6833b': 'Infinix Note 30 (X6833B)', 'x678b': 'Infinix Note 30 Pro (X678B)'}
+PHONES = {'x6833b': 'Infinix Note 30 (X6833B)', 'x678b': 'Infinix Note 30 Pro (X678B)', 't1101': 'TECNO MegaPad 11 (T1101)'}
 PRODUCT = 'x6833b'                          # the connected phone (Phone.check), else --phone
 
 def which(product):
@@ -438,7 +438,7 @@ def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument('zip'); a.add_argument('--rom', type=int, default=2, choices=range(1, 8), help='1 = Main (update only), 2..7 = extra ROMs; default 2'); a.add_argument('--prepare-only', action='store_true')
     a.add_argument('--keep-data', action='store_true'); a.add_argument('--no-firmware-check', action='store_true'); a.add_argument('--yes', action='store_true', help="don't ask")
-    a.add_argument('--phone', choices=sorted(PHONES), default='x6833b', help='with --prepare-only and no phone connected: which phone (only x6833b; the X678B needs the phone connected)')
+    a.add_argument('--phone', choices=sorted(PHONES), default='x6833b', help='with --prepare-only and no phone connected: which phone (only x6833b; the X678B and T1101 need the device connected)')
     a.add_argument('--work', help='folder for the unpacked images (default: next to the zip)'); a.add_argument('-s', '--serial'); o = a.parse_args()
     work = None
     try:

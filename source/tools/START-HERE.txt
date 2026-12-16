@@ -1,12 +1,13 @@
 MORPHEUS ROM INSTALLER - START HERE
-For the Infinix NOTE 30 (X6833B) and NOTE 30 Pro (X678B) with Morpheus 2.0 or newer. Experimental.
+For the Infinix NOTE 30 (X6833B), NOTE 30 Pro (X678B) and the TECNO MegaPad 11 tablet (T1101)
+with Morpheus 2.0 or newer. Experimental.
 
 BEFORE YOU START
   1. Back up your files to a PC.
   2. Split the storage on the phone (once):
      Select ROM > ROM storage > Split storage
      !! THIS ERASES ALL APPS, PHOTOS AND FILES ON MAIN !!
-  3. Download a ROM for your phone (X6833B or X678B). Don't extract the ROM zip.
+  3. Download a ROM for your phone (X6833B, X678B or T1101). Don't extract the ROM zip.
   4. Have up to 21 GB free on the disk with the ROM zip.
 
 HOW TO USE

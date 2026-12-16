@@ -1,8 +1,8 @@
 # Morpheus ROM installer
 
-Puts a ROM zip into an extra ROM (ROM 2..7), or updates Main (ROM 1), of an Infinix Note 30 (X6833B) or Note 30 Pro (X678B) with Morpheus 2.0 or newer.
-The tool finds out which phone is connected and reads the size of its super partition from the phone (X678B: not tested on a
-real phone yet).
+Puts a ROM zip into an extra ROM (ROM 2..7), or updates Main (ROM 1), of an Infinix Note 30 (X6833B) or Note 30 Pro (X678B), or a TECNO MegaPad 11 tablet (T1101, experimental), with Morpheus 2.0 or newer.
+The tool finds out which device is connected and reads the size of its super partition from it (X678B and T1101: not tested on
+a real device yet).
 Keep all files in the same folder. Don't extract the ROM zip.
 
 **Before:** split the storage on the phone (Select ROM > ROM storage; the first split ERASES the main ROM's data). The extra ROM
@@ -49,7 +49,7 @@ Main's `userdata` and `metadata` are never written. If it stops half way, Main c
 |---|---|
 | `--rom N` | which ROM to overwrite (2 if left out); 1 = update Main, only with `--keep-data` |
 | `--keep-data` | update the same ROM without erasing its data |
-| `--prepare-only` | only unpack and check the zip, no phone needed (X6833B; for the X678B leave it out, the super size comes from the phone) |
+| `--prepare-only` | only unpack and check the zip, no phone needed (X6833B; for the X678B and T1101 leave it out, the super size comes from the device) |
 
 For an extra ROM it writes only the `rN_...` partitions; for Main only `super` and the boot partitions of slot a. Never lk, preloader,
 modem or other firmware: changes a ROM zip brings there do not take effect (list: [For developers](https://github.com/Fluffycakes212/morpheus/blob/main/docs/developers.md)). If it stops half way, run it again: that ROM
