@@ -18,7 +18,7 @@ from PIL import Image
 from multiprocessing import Pool
 IMG = sys.argv[1]
 img = open(IMG, 'rb').read(); lk = img[DEV.LK_OFF:DEV.LK_OFF + DEV.LK_SIZE]
-W, H, BPP = 1080, 2460, 4
+W, H, BPP = DEV.SCREEN_W, DEV.SCREEN_H, 4
 FB = 0x20000000; CTX = 0x1c8000; STR = 0x1c9000; STACK = 0x30000000
 NORMAL_BR = struct.unpack('<10I', lk[DEV.NORMAL_BR_TABLE:DEV.NORMAL_BR_TABLE+40])
 
@@ -267,7 +267,7 @@ def run(keys, reason=0, exp=None, mv=3921, charger=False, suffix=b'_a', entry=DE
                     mu.reg_write(UC_ARM64_REG_X0, CMDBUF + len(ev[1])); mu.reg_write(UC_ARM64_REG_X1, 0x1d8000)
                     mu.reg_write(UC_ARM64_REG_X2, len(res[2]))
                     mu.emu_start(DEV.H_CMD, DEV.H_CMD + 4, count=200_000_000)
-                    if R(UC_ARM64_REG_PC) != 0x54a0: regs_ok = False
+                    if R(UC_ARM64_REG_PC) != DEV.H_CMD + 4: regs_ok = False
                     x20 = R(UC_ARM64_REG_X20); mu.reg_write(UC_ARM64_REG_X20, 0x1100 + 20)
                     if not regs_saved() or x20 != CMDBUF: regs_ok = False
                     continue
@@ -280,7 +280,7 @@ def run(keys, reason=0, exp=None, mv=3921, charger=False, suffix=b'_a', entry=DE
                 mu.reg_write(UC_ARM64_REG_X0, CMDBUF + 6); mu.reg_write(UC_ARM64_REG_X1, 0xd1d1000)
                 mu.reg_write(UC_ARM64_REG_X2, 0x1234)
                 mu.emu_start(DEV.H_CMD, DEV.H_CMD + 4, count=200_000_000)
-            if R(UC_ARM64_REG_PC) != (0x5400 if ev[0] == 'unk' else 0x54a0): regs_ok = False
+            if R(UC_ARM64_REG_PC) != (DEV.H_UNK + 4 if ev[0] == "unk" else DEV.H_CMD + 4): regs_ok = False
             x20 = R(UC_ARM64_REG_X20)
             mu.reg_write(UC_ARM64_REG_X20, 0x1100 + 20)
             if not regs_saved() or x20 != (0x1100 + 20 if ev[0] == 'unk' else CMDBUF): regs_ok = False

@@ -1,4 +1,4 @@
-# Morpheus for the Infinix Note 30 (X6833B)
+# Morpheus for the Infinix Note 30 (X6833B) and Note 30 Pro (X678B)
 
 > I was once a beginner, just like you. I bricked my phone multiple times and lost sleep over flashing the wrong recovery or boot image.
 > What made me improve was curiosity, and I know you have it too, because you are reading this. Once you know enough, come and help me
@@ -26,6 +26,21 @@ on an SD card. It lives in the bootloader (lk), so it works before Android and b
   <img src="images/6_fastboot.png" width="250" alt="Fastboot mode">
 </p>
 
+## Supported devices
+| Phone | File | Status |
+|---|---|---|
+| Infinix Note 30 (X6833B) | `morpheus-2.1-x6833b.bin` | Tested (see [Tested devices](#tested-devices)) |
+| Infinix Note 30 Pro (X678B) | `morpheus-2.1-x678b.bin` | **Not tested on a phone yet.** Built and checked in the screen emulator only |
+
+> [!WARNING]
+> **X678B users:** nobody has run this file on a real X678B yet. Only flash it if you can already reflash lk from BootROM
+> mode (Vol Up + Vol Down + USB, MT6789 Transsion DA) and have a backup of your current lk. Flash one slot only and keep the
+> other on Fenrir until the menu and fastboot work. SD card support uses the X6833B's pin and power settings (same chip, not
+> checked on the X678B). The PC installer (`morpheus-installer.zip`) is X6833B-only for now: it refuses other phones until
+> the X678B's super size is known. Details: [X678B port notes](source/docs/X678B_PORT.md). Please [report](#feedback-and-bugs) what happens.
+
+Each file only works on its own phone. Both need the phone to already run **Fenrir** for that model.
+
 ## Where do you want to go?
 | Page | What you find there |
 |---|---|
@@ -50,7 +65,8 @@ From [Releases](https://github.com/Fluffycakes212/morpheus/releases/latest):
 
 | File | What |
 |---|---|
-| `morpheus-2.1-x6833b.bin` | Current version |
+| `morpheus-2.1-x6833b.bin` | Current version, Infinix Note 30 (X6833B) |
+| `morpheus-2.1-x678b.bin` | Current version, Infinix Note 30 Pro (X678B), not tested on a phone yet |
 | `morpheus-installer.zip` | PC menu that installs a ROM zip into an extra ROM or updates Main: `morpheus.sh` (Linux), `Morpheus.bat` (Windows, not tested yet) |
 | `morpheus-commands.txt` | All commands on one page |
 | `morpheus-2.1-source.zip` | Source code and build script |
@@ -66,13 +82,10 @@ This is a small solo project, so it would be a big help if you could give feedba
 
 Hide your serial number and IMEI in screenshots.
 
-## Tested on
-| | |
-|---|---|
-| Phone | Infinix Note 30 (X6833B), MediaTek MT6789 |
-| ROM | Project Infinity, Android 17 (CP2A.260605.016) |
-| Kernel | Trinity 5.10.269 (KagamiChihiro + KernelSU Next) |
-| Bootloader | Fenrir lk, reports locked / green |
+## Tested devices
+| Phone | ROM | Kernel | Bootloader |
+|---|---|---|---|
+| Infinix Note 30 (X6833B), MediaTek MT6789 | Project Infinity, Android 17 (CP2A.260605.016) | Trinity 5.10.269 (KagamiChihiro + KernelSU Next) | Fenrir lk, reports locked / green |
 
 > [!NOTE]
 > **From the developer**
@@ -103,6 +116,7 @@ Hide your serial number and IMEI in screenshots.
 - **Fenrir** ([vrtcode/fenrir](https://github.com/vrtcode/fenrir)): the patched lk Morpheus is built on. See the Fenrir
   post for the base file and its sharing terms.
 - **Fenrir for the X6833B**: KazeTheLight, with yuutazen and mozzkaa (testing), on Telegram.
+- **Fenrir for the X678B**: its own Fenrir post (base of the X678B file).
 - **Testing**: @tawsif4606.
 - **font_10x18**: from AOSP `bootable/recovery` (Apache License 2.0).
 

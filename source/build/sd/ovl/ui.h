@@ -15,6 +15,10 @@ void m_flush(void);
 enum { C_BG, C_TITLE, C_DEPTH, C_FRAME, C_SUB, C_ITEM, C_LABEL, C_BLUE, C_RED, C_SOON, C_OK, C_WARN, C_FAIL, C_INFO,
        C_WHITE, C_BATT };
 #define SCR_W 1080
+#ifndef FOOT_Y                  /* footer text / rule y (device file FOOT_Y, FOOT_RULE_Y; 2460 px panel default) */
+#define FOOT_Y 2326
+#define FOOT_RULE_Y 2296
+#endif
 #define CW 8                    /* font8 */
 #define B_SOON  256             /* state block: run-time SOON mask (u32) */
 #ifdef MORPHEUS_MULTI

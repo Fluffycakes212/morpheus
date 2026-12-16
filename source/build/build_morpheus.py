@@ -25,7 +25,10 @@ SRC, DST = sys.argv[1], sys.argv[2]
 SRC_SHA = DV.IN_MORPHEUS                 # v11-fetch
 LK_OFF, LK_SIZE = DV.LK_OFF, DV.LK_SIZE
 A, A_END = DV.MORPHEUS_A
-B, B_END = DV.MORPHEUS_B
+# MORPHEUS_B: one (start, end) range, or a list of ranges (small lks: chunk B is cut at function boundaries that
+# cannot fall through and the pieces are packed first-fit; calls between pieces become absolute branches)
+B_RANGES = [DV.MORPHEUS_B] if isinstance(DV.MORPHEUS_B[0], int) else list(DV.MORPHEUS_B)
+B, B_END = B_RANGES[0]
 D, D_END = DV.MORPHEUS_D
 C, C_END = DV.MORPHEUS_C                  # v13 used it for data; now code
 D3, D3_END = DV.MORPHEUS_D3               # zero padding at the end of rodata; no refs
@@ -1518,6 +1521,33 @@ lbl_wr:
     ret
 """
 CHUNKS = [("A", A, A_END, make_a), ("B", B, B_END, make_b), ("C", C, C_END, make_c)]
+if len(B_RANGES) > 1:
+    assert L.STORAGE, "split chunk B needs the storage build's cross-chunk branch rewrite"
+    _blk, _cur = [], []
+    _last = ""
+    for _ln in make_b(collections.defaultdict(int)).splitlines():
+        _m = re.fullmatch(r"([a-z]\w*):", _ln.strip())
+        if _m and not _m.group(1).startswith("lbl_") and _cur and re.match(r"(ret|b|br)\b(?!\.)", _last):
+            _blk.append(_cur); _cur = []
+        _cur.append(_ln)
+        _t = re.sub(r"\s*//.*", "", _ln).strip()
+        if _t and not _t.endswith(":"): _last = _t
+    _blk.append(_cur)
+    _sizes = [labels("\n".join(b), 0)[1] for b in _blk]
+    _fill = [0] * len(B_RANGES); _where = []
+    for _sz in _sizes:            # first fit, keeping order inside each range
+        _k = next(k for k, (s0, e0) in enumerate(B_RANGES) if s0 + _fill[k] + _sz <= e0)
+        _where.append(_k); _fill[_k] += _sz
+    def _mk_piece(k):
+        def mk(G):
+            lines = make_b(G).splitlines()
+            out, i = [], 0
+            for n, b in enumerate(_blk):
+                if _where[n] == k: out += lines[i:i + len(b)]
+                i += len(b)
+            return "\n".join(out) + "\n"
+        return mk
+    CHUNKS[1:2] = [("B" if k == 0 else "B%d" % (k + 1), s0, e0, _mk_piece(k)) for k, (s0, e0) in enumerate(B_RANGES) if _fill[k]]
 E, E_END = DV.MORPHEUS_E
 if L.STORAGE:
     assert L.FONT_KIND == 'lk8x16', "storage builds are font8 only"
@@ -1540,7 +1570,8 @@ for name, base, end, mk in CHUNKS:
     print("chunk", name, size, "/", end - base)
     assert base + size <= end, "chunk %s %d B > %d" % (name, size, end - base)
 code_a, code_b, code_c = CODE["A"], CODE["B"], CODE["C"]
-P = {k: v for k, v in G.items() if B <= v < B_END and not k.startswith("lbl_")}
+BCH = [(n, b, e) for n, b, e, _ in CHUNKS if n.startswith("B")]
+P = {k: v for k, v in G.items() if any(b <= v < e for _, b, e in BCH) and not k.startswith("lbl_")}
 
 # ---------------- patch ----------------
 src = open(SRC, 'rb').read()
@@ -1551,7 +1582,8 @@ assert img[lk(HOOK):lk(HOOK)+4] == bytes(ks.asm(f"b {A:#x}", HOOK)[0]), "v6 hook
 assert img[lk(FB_HOOK1):lk(FB_HOOK1)+4] == bytes(ks.asm(f"bl {FB_LOGO:#x}", FB_HOOK1)[0]), "fastboot logo call missing"
 assert img[lk(FB_HOOK2):lk(FB_HOOK2)+4] == bytes(ks.asm(f"bl {FB_START:#x}", FB_HOOK2)[0]), "fastboot init call missing"
 assert img[lk(DV.V6_END):lk(A_END)] == bytes(A_END - DV.V6_END), "v6 region tail not empty"
-assert img[lk(B):lk(B_END)] == bytes(B_END - B), "cave3 tail not empty"
+for _n, _b, _e in BCH:
+    assert img[lk(_b):lk(_e)] == bytes(_e - _b), "chunk %s range %#x not empty" % (_n, _b)
 assert img[lk(C):lk(C_END)] == bytes(C_END - C), "cave1 tail not empty"
 for a, t in ((S_LK_UNKCMD, L.S_UNKCMD), (S_LK_NOREPLY, L.S_NOREPLY)):
     assert img[lk(a):lk(a)+len(t)+1] == t.encode() + b"\0", "lk string %#x" % a
@@ -1565,7 +1597,8 @@ if L.FONT_KIND == 'lk8x16':
 for base, end, buf in REGIONS:
     assert img[lk(base):lk(end)] == bytes(end - base), "data cave %#x not empty" % base
 img[lk(A):lk(A_END)] = code_a + bytes(A_END - A - len(code_a))     # v6 menu code replaced
-img[lk(B):lk(B)+len(code_b)] = code_b
+for _n, _b, _e in BCH:
+    img[lk(_b):lk(_b)+len(CODE[_n])] = CODE[_n]
 img[lk(C):lk(C)+len(code_c)] = code_c
 if L.STORAGE:
     img[lk(E):lk(E)+len(CODE["E"])] = CODE["E"]

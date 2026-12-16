@@ -21,16 +21,25 @@ step "v8: fastboot boot";           $PY "$B/add_fastboot_boot.py" "$OUT/v6.bin" 
 step "v11: fastboot fetch";         $PY "$B/add_fastboot_fetch.py" "$OUT/v8.bin" "$OUT/v11.bin" | tail -1
 export MORPHEUS_STORAGE=1 MORPHEUS_MULTI=1 MORPHEUS_REL=2.1
 IMG="$OUT/morpheus-$MORPHEUS_REL-$DEV.bin"
+if [ "$DEV" = "x678b" ]; then         # less free space: fuse blocks + command removal first (docs/X678B_PORT.md)
+step "no eFuse blow (2 paths)";     $PY "$B/add_noblow.py" "$OUT/v11.bin" "$OUT/nb.bin" | tail -1
+step "free space";                  $PY "$B/add_freespace.py" "$OUT/nb.bin" "$OUT/fs.bin" | tail -1
+step "menu";                        $PY "$B/build_morpheus.py" "$OUT/fs.bin" "$OUT/rel15.bin" | tail -1
+step "SD card, multi-boot";         $PY "$B/add_sdcard.py" "$OUT/rel15.bin" "$OUT/relsd.bin" "$OUT/rel15.bin.syms.json" | tail -1
+else
 step "menu";                        $PY "$B/build_morpheus.py" "$OUT/v11.bin" "$OUT/rel15.bin" | tail -1
 step "no eFuse blow";               $PY "$B/add_noblow.py" "$OUT/rel15.bin" "$OUT/rel16.bin" | tail -1
 step "free space";                  $PY "$B/add_freespace.py" "$OUT/rel16.bin" "$OUT/rel17.bin" | tail -1
 step "SD card, multi-boot";         $PY "$B/add_sdcard.py" "$OUT/rel17.bin" "$OUT/relsd.bin" "$OUT/rel15.bin.syms.json" | tail -1
+fi
 step "vendor_boot from RAM";        $PY "$B/add_vendorboot.py" "$OUT/relsd.bin" "$IMG" | tail -1
 
-if [ "$DEV" = "x6833b" ]; then
-    WANT=43d24ec60f10b8797391f1ba78d4f2601b7d25c099572922ff87e0c38fc69a8c
+WANT=""
+[ "$DEV" = "x6833b" ] && WANT=43d24ec60f10b8797391f1ba78d4f2601b7d25c099572922ff87e0c38fc69a8c
+[ "$DEV" = "x678b" ] && WANT=d493d987515657eba8a189ada37989e822046602f7c535fc84f7e5ea33496bf5
+if [ -n "$WANT" ]; then
     GOT=$(sha256sum "$IMG" | cut -d' ' -f1)
-    [ "$GOT" = "$WANT" ] && echo "OK: $IMG is the released morpheus-2.1-x6833b.bin" || { echo "DIFFERENT: $GOT"; exit 1; }
+    [ "$GOT" = "$WANT" ] && echo "OK: $IMG is the released morpheus-2.1-$DEV.bin" || { echo "DIFFERENT: $GOT"; exit 1; }
 fi
 if [ "$TEST" = 1 ]; then
     step "unit tests"

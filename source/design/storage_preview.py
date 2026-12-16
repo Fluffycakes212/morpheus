@@ -37,7 +37,7 @@ RED, BLUE = L.RED, L.BLUE
 def page(title, help_text="VOL: navigate   POWER: select"):
     s = P.S(); P.header(s, 3921, "a")
     s.dl(L.subtitle(title))
-    s.text(72, 2326, help_text, 2, L.LABEL)
+    s.text(72, L.FOOT_Y, help_text, 2, L.LABEL)
     return s
 
 def section(s, y, name, rule=True):

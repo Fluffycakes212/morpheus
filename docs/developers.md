@@ -107,11 +107,14 @@ been tried on one phone only; long-term use, screen locks in several ROMs and ot
 Morpheus is a patch set on top of the Fenrir lk, which is not included here.
 Get Fenrir from its own channel, then:
 
-    source/build.sh <fenrir lk image>
+    source/build.sh <fenrir lk image>                               (X6833B)
+    MORPHEUS_DEVICE=x678b source/build.sh <X678B fenrir lk image>   (X678B)
 
 The output matches the checksums in `SHA256SUMS`. Add `--test` to also run the unit tests and the screen emulator.
 
 ## Porting to another phone
-All phone-specific addresses are in one folder, `source/build/devices/x6833b/`. To port Morpheus, make a folder for
+All phone-specific addresses are in one folder per phone, `source/build/devices/<phone>/` (`x6833b`, `x678b`).
+`source/tools/portmap.py` finds the X6833B addresses in another lk built from the same source; the X678B port and what had
+to change for its smaller lk are in [`source/docs/X678B_PORT.md`](../source/docs/X678B_PORT.md). To port Morpheus, make a folder for
 your phone and fill it in; the guide is [`source/docs/PORTING.md`](../source/docs/PORTING.md). A wrong address means lk
 does not boot, so have a working BootROM rollback (mtkclient / antumbra) first.

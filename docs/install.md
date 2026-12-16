@@ -1,7 +1,8 @@
 # Install Morpheus
 [< Back to the main page](../README.md)
 
-**X6833B only.** A wrong lk can brick your phone.
+**Infinix Note 30 (X6833B) and Note 30 Pro (X678B) only, each with its own file.** A wrong lk can brick your phone.
+The X678B file is **not tested on a phone yet**: only use it if you can already reflash lk from BootROM mode.
 
 ## Before you start
 Stock or custom ROM does not matter: Morpheus only replaces the lk, not Android. What matters is whether
@@ -12,7 +13,7 @@ the phone already runs Fenrir:
   format only if it bootloops or asks for a password.
 
 ## Steps
-Download `morpheus-2.1-x6833b.bin` from [Releases](https://github.com/Fluffycakes212/morpheus/releases/latest).
+Download the file for your phone from [Releases](https://github.com/Fluffycakes212/morpheus/releases/latest).
 
 1. Keep a copy of your current lk first.
 2. Check which slot your phone uses:
@@ -22,7 +23,8 @@ Download `morpheus-2.1-x6833b.bin` from [Releases](https://github.com/Fluffycake
 
 3. Flash Morpheus to that slot: `lk_a` if it says `a`, `lk_b` if it says `b`.
 
-       fastboot flash lk_a morpheus-2.1-x6833b.bin
+       fastboot flash lk_a morpheus-2.1-x6833b.bin      (Note 30, X6833B)
+       fastboot flash lk_a morpheus-2.1-x678b.bin       (Note 30 Pro, X678B)
        fastboot reboot
 
 4. When Android starts fine, you can flash the other slot too, so Morpheus is there whichever slot is set. Multi-boot needs slot a.

@@ -3,8 +3,10 @@
 # The builder stores HEADER, MAIN and FB as display lists; the dynamic parts (slot, battery, menu, log) are drawn
 # by lk code with the constants below, and the preview mirrors that code.
 
-W, H = 1080, 2460
 import os as _os
+import device as _dev
+W, H = _dev.SCREEN_W, _dev.SCREEN_H
+FOOT_RULE_Y, FOOT_Y = getattr(_dev, "FOOT_RULE_Y", 2296), getattr(_dev, "FOOT_Y", 2326)   # footer rule / text
 # font: 'lk8x16' = lk's own CP437 8x16 font at lk+0xa533c ("font8", the main branch since 2026-12-11: frees the
 # 2208 B font in cave2); '10x18' = the AOSP font kept in cave2 (v15/v16 on lk_b). Choose with MORPHEUS_FONT=10x18.
 FONT_KIND = _os.environ.get('MORPHEUS_FONT', 'lk8x16')
@@ -146,18 +148,19 @@ def subtitle(t, y=352):
     return [('text', SUB, (W - w)//2, y, 2, 10, t),
             ('fill', FRAME, 60, y + 17, (W - w)//2 - 90, 3),
             ('fill', FRAME, (W + w)//2 + 30, y + 17, (W - w)//2 - 90, 3)]
-LINE2 = "Vanguard-v1.2-Fenrir-X6833B-H894"
+LINE2 = getattr(_dev, "LINE2", "Vanguard-v1.2-Fenrir-X6833B-H894")
+MODEL_CHIP = getattr(_dev, "MODEL_CHIP", "X6833B")
 REL = _os.environ.get('MORPHEUS_REL', '')          # release number, 2.1 and up (build/build_rel.sh)
 VER = "Morpheus " + REL if REL else "Morpheus v1"
 HEADER = [
     ('text', LABEL, (W - tw(LINE2, 2))//2, 404, 2, 0, LINE2),
     *[('box', FRAME, x, CHIP_Y, CHIP_W, CHIP_H) for x in CHIP_X],
-    ('text', ITEM, CHIP_X[0] + (CHIP_W - tw("X6833B", 2))//2, CHIP_Y + 24, 2, 0, "X6833B"),
+    ('text', ITEM, CHIP_X[0] + (CHIP_W - tw(MODEL_CHIP, 2))//2, CHIP_Y + 24, 2, 0, MODEL_CHIP),
     ('box', ITEM, BATT_X + 22, CHIP_Y + 27, 60, 30),
     ('fill', ITEM, BATT_X + 82, CHIP_Y + 36, 5, 12),
     ('fill', FRAME, 60, 600, W - 120, 3),
-    ('fill', FRAME, 60, 2296, W - 120, 2),
-    ('text', TITLE, W - 72 - tw(VER, 2), 2326, 2, 0, VER),
+    ('fill', FRAME, 60, FOOT_RULE_Y, W - 120, 2),
+    ('text', TITLE, W - 72 - tw(VER, 2), FOOT_Y, 2, 0, VER),
 ]
 HELP = "VOL: navigate   POWER: select"
 MAIN = [
@@ -168,7 +171,7 @@ MAIN = [
     ('fill', FRAME, 60, MENU_END, W - 120, 3),
     ('fill', FRAME, 60, LOG_RULE_Y, W - 120, 3),
     ('text', LABEL, 72, LOG_LABEL_Y, 2, 6, "LOG"),
-    ('text', LABEL, 72, 2326, 2, 0, HELP),
+    ('text', LABEL, 72, FOOT_Y, 2, 0, HELP),
 ]
 
 # fastboot screen (drawn when lk enters fastboot mode): DEVICE = live values from lk's variable list
@@ -191,7 +194,7 @@ _sy = _cy + 28 + 54 + FB_DY*len(FB_CMDS) + 34            # rule under COMMANDS
 # a FAIL adds a red line with lk's reason. When full it scrolls up a line. lk keeps no state: a slot is in
 # use when the pixel at (LOG_TAG_X + PROBE_DX, y + PROBE_DY) (inside the '[' of its tag) is not background.
 FB_LOG_Y0 = _sy + 82
-FB_LOG_N = (2296 - 16 - FB_LOG_Y0) // LOG_DY
+FB_LOG_N = (FOOT_RULE_Y - 16 - FB_LOG_Y0) // LOG_DY
 FB_MSG_MAX = (W - 60 - LOG_MSG_X) // (2*CW)                 # characters of a command shown
 S_FBWAIT = "Waiting for commands over USB"
 FB = [
@@ -206,7 +209,7 @@ FB = [
     ('text', LABEL, 72, _sy + 28, 2, 6, "LOG"),
     ('text', INFO, LOG_TAG_X, FB_LOG_Y0, 2, 0, "[INFO]"),
     ('text', ITEM, LOG_MSG_X, FB_LOG_Y0, 2, 0, S_FBWAIT),
-    ('text', LABEL, 72, 2326, 2, 0, "Exit: fastboot reboot"),
+    ('text', LABEL, 72, FOOT_Y, 2, 0, "Exit: fastboot reboot"),
 ]
 
 def encode_static(lst):

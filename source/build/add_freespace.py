@@ -19,8 +19,8 @@ VA = D.VA
 lk = lambda a: LK_OFF + a
 
 OEM_TABLE = D.OEM_TABLE                     # {u64 flags, u64 name VA, u64 handler VA}, stride 0x18, 13 entries
-DEPRECATE = ["oem p2u", "oem dump_pllk_log", "oem printk-ratelimit", "oem usb2jtag", "oem off-mode-charge", "oem cdms"]
-KEEP = ["oem get_socid", "flashing unlock", "flashing lock", "flashing get_unlock_ability", "oem set_enckey",
+DEPRECATE = getattr(D, "FREESPACE_DEPRECATE", None) or ["oem p2u", "oem dump_pllk_log", "oem printk-ratelimit", "oem usb2jtag", "oem off-mode-charge", "oem cdms"]
+KEEP = getattr(D, "FREESPACE_KEEP", None) or ["oem get_socid", "flashing unlock", "flashing lock", "flashing get_unlock_ability", "oem set_enckey",
         "oem get_key", "oem tran_skip_confirm_key"]
 # Ranges freed (lk offsets, end exclusive). Not 0x65938: the eFuse routine shares it with vbat 0x16cc0,
 # which Morpheus uses (battery chip). Found with a reachability scan (functions whose only callers are the

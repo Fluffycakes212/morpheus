@@ -30,6 +30,8 @@ lk = lambda a: LK_OFF + a
 # free code pieces in v17-font8 (lk offsets, end exclusive), see docs/LK_INTERNALS.md "Free space"
 CODE = [tuple(p) for p in D.SD_CODE]   # free code pieces (end exclusive), first fit
 RODATA = D.SD_RODATA                  # zero padding at the end of rodata: read-only data only
+RO_LIST = [tuple(r) for r in RODATA] if not isinstance(RODATA[0], int) else [tuple(RODATA)]   # small lks: several ranges
+RODATA = RO_LIST[0]
 LK_SYMS = D.LK_SYMS                   # lk functions/objects the C code links against (build/sd/lk.h)
 OEM_TABLE = D.OEM_TABLE
 COMMANDS = {"oem p2u": ("oem sd", "cmd_sd")}   # "oem dump_pllk_log" stays the v17 "command removed" stub
@@ -42,6 +44,7 @@ CFLAGS = ['-target', 'aarch64-none-elf', '-Os', '-ffreestanding', '-fno-builtin'
            '-fno-stack-protector', '-fno-pic', '-fno-asynchronous-unwind-tables',
           '-fno-unwind-tables', '-ffunction-sections', '-fdata-sections', '-mcmodel=small', '-Wall', '-Werror',
           '-I', D.DIR, '-DOVL_OFF=%#xu' % D.OVL_OFF, '-DOVL_VA=%#xUL' % D.OVL_VA, '-DOVL_MAX=%#xu' % D.OVL_MAX]
+if hasattr(D, 'FOOT_Y'): CFLAGS += ['-DFOOT_Y=%d' % D.FOOT_Y, '-DFOOT_RULE_Y=%d' % D.FOOT_RULE_Y]
 
 def run(*a):
     r = subprocess.run(a, capture_output=True, text=True)
@@ -81,11 +84,13 @@ if MSYMS:
             CFLAGS = CFLAGS + ['-DMORPHEUS_REL="%s"' % ML.REL]
             COMMANDS["oem cdms"] = ("oem morpheus", "cmd_morpheus")
         CODE = [(s, min(e, D.VB_CODE[0])) if s < D.VB_CODE[0] < e else (s, e) for s, e in CODE]   # v20's code piece
+        if getattr(D, 'VB_NAMES', None) and CODE[0][0] < D.VB_NAMES[0] < CODE[0][1]:          # v20 names in cave2 (x678b)
+            CODE[0] = (CODE[0][0], D.VB_NAMES[0])
 else:
     assert h[:8] in OK_SRC, "source is not v17-font8 (%s)" % h[:8]
 img = bytearray(src)
 L = src[LK_OFF:LK_OFF + LK_SIZE]
-for s, e in CODE + [RODATA]:
+for s, e in CODE + RO_LIST:
     assert L[s:e] == bytes(e - s), "free piece %#x..%#x is not empty" % (s, e)
 
 tmp = tempfile.mkdtemp(prefix='morpheus-sd-')
@@ -117,10 +122,23 @@ for obj, name, size, align in sorted(text, key=lambda t: -t[2]):
     else:
         sys.exit('no room for %s %s (%d B); free: %s' % (obj, name, size, [(hex(a), b - a) for a, b in free]))
 ro_at = RODATA[0]
-for obj, name, size, align in ro:
-    ro_at = (ro_at + align - 1) // align * align
-    place.append((ro_at, obj, name)); ro_at += size
-assert ro_at <= RODATA[1], 'rodata overflow: %d B' % (ro_at - RODATA[0])
+if len(RO_LIST) == 1:
+    for obj, name, size, align in ro:
+        ro_at = (ro_at + align - 1) // align * align
+        place.append((ro_at, obj, name)); ro_at += size
+    assert ro_at <= RODATA[1], 'rodata overflow: %d B' % (ro_at - RODATA[0])
+else:                                  # first fit, biggest first; the command names go into the last range used
+    rfree = [list(r) for r in RO_LIST]
+    for obj, name, size, align in sorted(ro, key=lambda t: -t[2]):
+        for r in rfree:
+            a = (r[0] + align - 1) // align * align
+            if a + size <= r[1]:
+                place.append((a, obj, name)); r[0] = a + size; break
+        else:
+            sys.exit('no rodata room for %s %s (%d B); free: %s' % (obj, name, size, [(hex(a), b - a) for a, b in rfree]))
+    need = sum(len(n) + 1 for n, _ in COMMANDS.values())
+    r = next(r for r in rfree if r[0] + need <= r[1])
+    ro_at, RODATA = r[0], (r[0], r[1])
 # command name strings go after the C rodata
 names_at = {}
 for _, (newname, _) in COMMANDS.items():
@@ -144,7 +162,7 @@ used = 0
 for name, typ, flags, addr, off, size, align in secs:
     if not name.startswith('.p') or size == 0: continue
     a = addr - VA
-    assert any(s <= a and a + size <= e for s, e in CODE + [RODATA]), "%s at %#x outside the free pieces" % (name, a)
+    assert any(s <= a and a + size <= e for s, e in CODE + RO_LIST), "%s at %#x outside the free pieces" % (name, a)
     img[lk(a):lk(a) + size] = b[off:off + size]; used += size
 syms = symbols(elf)
 for newname, at in names_at.items():
@@ -220,7 +238,7 @@ D.fix_cert2(src, img)
 assert len(img) <= OVL_OFF
 img += bytes(OVL_OFF - len(img)) + hdr + blob
 open(DST, 'wb').write(img)
-code = sum(sz for _, _, sz, _ in text); rod = ro_at - RODATA[0]
+code = sum(sz for _, _, sz, _ in text); rod = sum(sz for _, _, sz, _ in ro)
 print('sdcard: %s + SD layer: code %d B in %d sections, rodata %d B; free code left %d B (largest %d B)'
       % (OK_SRC[h[:8]], code, len(text), rod, sum(e - s for s, e in free), max(e - s for s, e in free)))
 print('  ' + ', '.join('%s %#x' % (s, syms[s] - VA) for s in sorted(syms) if s.startswith('cmd_')))

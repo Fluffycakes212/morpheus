@@ -34,10 +34,10 @@ static void page(const char *title, const char *help)
 {
 	m_header();
 	subtitle(title);
-	m_text(72, 2326, help, 2, C_LABEL, 0);
+	m_text(72, FOOT_Y, help, 2, C_LABEL, 0);
 }
 
-static void body_clear(void) { m_fill(60, 603, W - 120, 2296 - 603, C_BG); }
+static void body_clear(void) { m_fill(60, 603, W - 120, FOOT_RULE_Y - 603, C_BG); }
 
 static int section(int y, const char *name, int rule)
 {
@@ -515,8 +515,8 @@ static void run_job(int restore, u32 num, u32 mask, struct bk *b)
 			logl(s.logy0 + 48 * (s.nlog < 8 ? s.nlog : 7), 0, l, C_ITEM);
 		}
 	}
-	m_fill(60, 2310, W - 120, 50, C_BG);
-	m_text(72, 2326, "POWER: back", 2, C_LABEL, 0);
+	m_fill(60, FOOT_Y - 16, W - 120, 50, C_BG);
+	m_text(72, FOOT_Y, "POWER: back", 2, C_LABEL, 0);
 	m_flush();
 	while (get_key() != 2)
 		;
@@ -714,8 +714,8 @@ static void do_delete(void)
 		sd_hw_off();
 		if (e) {
 			logl(y + 54, 2, e, C_FAIL);
-			m_fill(60, 2310, W - 120, 50, C_BG);
-			m_text(72, 2326, "POWER: back", 2, C_LABEL, 0);
+			m_fill(60, FOOT_Y - 16, W - 120, 50, C_BG);
+			m_text(72, FOOT_Y, "POWER: back", 2, C_LABEL, 0);
 			m_flush();
 			while (get_key() != 2)
 				;

@@ -26,7 +26,11 @@ def bl_target(a):
     off = (w & 0x3ffffff) << 2
     return a + (off - (1 << 28) if off & (1 << 27) else off)
 VB_START, VB_FREE, VB_LOAD = bl_target(DEV.HOOK_FB_START), bl_target(DEV.HOOK_FB_FREE), bl_target(DEV.HOOK_AVB_VENDOR)
-FBS_H2, FBB_FREE = 0x8cdf8, 0xd88
+def b_target(a):    # unconditional `b`
+    w, = struct.unpack_from('<I', lk, a); assert w >> 26 == 0x05, hex(a)
+    off = (w & 0x3ffffff) << 2
+    return a + (off - (1 << 28) if off & (1 << 27) else off)
+FBS_H2, FBB_FREE = b_target(VB_START + 8), 0xd88      # vb_start tail-calls Morpheus' fbs_h2 (x6833b 0x8cdf8)
 STOPS = {DEV.MALLOC: 'MALLOC', DEV.MEMCPY: 'MEMCPY', DEV.FB_OKAY: 'OKAY', DEV.FB_FAIL: 'FAIL', DEV.FB_CONTINUE: 'CONTINUE', FBB_FREE: 'FBB_FREE',
          FBS_H2: 'FBS_H2', DEV.PRINTF: 'PRINTF', 0xFFF0: 'RET'}
 

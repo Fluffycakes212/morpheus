@@ -10,7 +10,7 @@ from unicorn.arm64_const import UC_ARM64_REG_X0, UC_ARM64_REG_X30, UC_ARM64_REG_
 new = open(sys.argv[1], 'rb').read()[DEV.LK_OFF:DEV.LK_OFF + DEV.LK_SIZE]
 old = open(sys.argv[2], 'rb').read()[DEV.LK_OFF:DEV.LK_OFF + DEV.LK_SIZE]
 VA = DEV.VA
-DEPRECATED = ["oem p2u", "oem dump_pllk_log", "oem printk-ratelimit", "oem usb2jtag", "oem off-mode-charge", "oem cdms"]
+DEPRECATED = getattr(DEV, "FREESPACE_DEPRECATE", None) or ["oem p2u", "oem dump_pllk_log", "oem printk-ratelimit", "oem usb2jtag", "oem off-mode-charge", "oem cdms"]
 
 def table(L):
     t = {}

@@ -23,10 +23,14 @@ img = bytearray(src)
 lk = lambda a: LK_OFF + a
 assert img[lk(SITE):lk(SITE)+4] == BL_BLOW, "%#x is not `bl %#x`" % (SITE, D.EFUSE_BLOW)
 img[lk(SITE):lk(SITE)+4] = NOP
+EXTRA = getattr(D, 'NOBLOW_EXTRA', [])     # other fuse-burn paths of this device: (site, old word, new word)
+for a, old, new in EXTRA:
+    assert img[lk(a):lk(a)+4] == old.to_bytes(4, 'little'), "%#x is not the expected instruction" % a
+    img[lk(a):lk(a)+4] = new.to_bytes(4, 'little')
 
 pos = D.fix_cert2(src, img)
 diff = [i for i in range(len(src)) if src[i] != img[i]]
-assert all(lk(SITE) <= i < lk(SITE)+4 or pos <= i < pos+32 for i in diff)
+assert all(lk(SITE) <= i < lk(SITE)+4 or pos <= i < pos+32 or any(lk(a) <= i < lk(a)+4 for a, _, _ in EXTRA) for i in diff)
 open(DST, 'wb').write(img)
 print("noblow: %s + nop at %#x (%d bytes changed incl. cert2)" % (OK_SRC[h[:8]], SITE, len(diff)))
 print("sha256", hashlib.sha256(img).hexdigest())

@@ -64,8 +64,8 @@ static int ask(const char *title, const char *const *lines, int n, const char *y
 
 static void footer(const char *t)
 {
-	m_fill(60, 2310, 700, 50, C_BG);
-	m_text(72, 2326, t, 2, C_LABEL, 0);
+	m_fill(60, FOOT_Y - 16, 700, 50, C_BG);
+	m_text(72, FOOT_Y, t, 2, C_LABEL, 0);
 }
 
 static void wait_power(void) { while (get_key() != 2) ; }
@@ -81,7 +81,7 @@ static void job_draw(struct job *j, int step, const char *err)
 {
 	char l[80];
 	int i, y, c = j->red ? C_RED : C_BLUE;
-	m_fill(60, 603, W - 120, 2290 - 603, C_BG);
+	m_fill(60, 603, W - 120, FOOT_RULE_Y - 6 - 603, C_BG);
 	y = section(628, "PROGRESS", 0);
 	m_text(72, y, j->what, 2, C_ITEM, 0);
 	snprintf(l, sizeof(l), "step %d of %d", step, j->n);

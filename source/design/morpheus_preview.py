@@ -165,7 +165,7 @@ STORAGE_ACTS = [("Back up", "soon", True), ("Restore", "soon", True), ("Back", "
 def render_storage(name="SD32G", size="29.7 GB", free="28.9 GB", fat=True, err=None, sel=2, mv=3921, slot="a",
                    reading=False):
     s = S(); header(s, mv, slot); subtitle_c(s, "EXTERNAL STORAGE")
-    s.text(72, 2326, "VOL: navigate   POWER: select", 2, L.LABEL)
+    s.text(72, L.FOOT_Y, "VOL: navigate   POWER: select", 2, L.LABEL)
     if reading:
         s.text(72, 628, "Reading the card ...", 2, L.LABEL); return s
     def sec(y, n, rule):

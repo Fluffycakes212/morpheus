@@ -142,10 +142,11 @@ def check(name, cond, detail=''):
 t = table()
 check('stage 2: second CMD2 skipped (0x26ae0 -> b 0x26b5c)', L[DEV.SD_CMD2_SITE:DEV.SD_CMD2_SITE + 4] == struct.pack('<I', 0x1400001f), L[DEV.SD_CMD2_SITE:DEV.SD_CMD2_SITE + 4].hex())
 check('FlashID line skipped (0x26a24 cbz -> b 0x26ae0)', L[DEV.SD_FLASHID_SITE:DEV.SD_FLASHID_SITE + 4] == struct.pack('<I', 0x14000000 | ((DEV.SD_CMD2_SITE - DEV.SD_FLASHID_SITE) >> 2)), L[DEV.SD_FLASHID_SITE:DEV.SD_FLASHID_SITE + 4].hex())
-check('lk send tail 0x237b4 untouched (no hook)', L[0x237b4:0x237c8] == struct.pack('<5I', 0xb9400429, 0xb9003909, 0xb900350b, 0xb900243f, 0xd65f03c0))
+_ST = getattr(DEV, 'SD_SEND_TAIL', 0x237b4)
+check('lk send tail %#x untouched (no hook)' % _ST, L[_ST:_ST + 20] == struct.pack('<5I', 0xb9400429, 0xb9003909, 0xb900350b, 0xb900243f, 0xd65f03c0))
 check('OEM table: "oem sd" present, dump_pllk_log still the removed stub (v20: its slot is "oem vendor_boot")',
       'oem sd' in t and ('oem dump_pllk_log' in t or 'oem vendor_boot' in t), list(t))
-check('OEM table: unlock commands kept', all(n in t for n in ('oem get_socid', 'flashing unlock', 'oem tran_skip_confirm_key')))
+check('OEM table: unlock commands kept', all(n in t for n in (getattr(DEV, 'FREESPACE_KEEP', None) or ('oem get_socid', 'flashing unlock', 'oem tran_skip_confirm_key'))))
 
 s = run(' init')
 c = dict((k[0], k) for k in s['calls'])
