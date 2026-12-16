@@ -83,7 +83,7 @@ Hide your serial number and IMEI in screenshots.
 ## Tested devices
 | Phone | ROM | Kernel | Bootloader |
 |---|---|---|---|
-| Infinix Note 30 (X6833B), MediaTek MT6789 | Project Infinity, Android 17 (CP2A.260605.016) | Trinity 5.10.269 (KagamiChihiro + KernelSU Next) | Fenrir lk, reports locked / green |
+| Infinix Note 30 (X6833B), MediaTek MT6789 | Project Infinity, Android 17 (CP2A.260605.016) | Trinity 5.10.269 (KagamiChihiro + KernelSU Next) | Fenrir lk, reports locked / green, Tested by tawsif4606|
 | Infinix Note 30 Pro (X678B), MediaTek MT6789 | not reported | not reported | Fenrir lk (X678B). Tested by hadzz_ext (Telegram) |
 
 > [!NOTE]
