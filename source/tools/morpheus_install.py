@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """morpheus-install: put a ROM zip into an extra ROM of a phone with Morpheus multi-boot (2.0 or newer).
+Phones: Infinix Note 30 (X6833B), Note 30 Pro (X678B).
 
   morpheus_install.py ROM.zip                 prepare the images and flash them into ROM 2 (asks before writing)
   morpheus_install.py ROM.zip --rom 3         ... into ROM 3
-  morpheus_install.py ROM.zip --prepare-only  only build the images (no phone needed)
+  morpheus_install.py ROM.zip --prepare-only  only build the images (no phone needed; X6833B, or the phone in fastboot)
   morpheus_install.py ROM.zip --rom 1 --keep-data   update Main (must be the active ROM); its data is never erased
   --keep-data        don't clear that ROM's data (update of the same ROM)
   --no-firmware-check  skip the comparison of the zip's firmware with the phone's
@@ -23,13 +24,18 @@ MAGIC = {'boot': b'ANDROID!', 'init_boot': b'ANDROID!', 'vendor_boot': b'VNDRBOO
          'vbmeta_vendor': b'AVB0', 'dtbo': b'\xd7\xb7\xab\x1e'}
 DYN = ['system', 'system_ext', 'product', 'vendor', 'vendor_dlkm', 'odm', 'odm_dlkm']
 BORROW = ['dtbo', 'vbmeta', 'vbmeta_system', 'vbmeta_vendor']       # a recovery zip leaves these as they are on the phone
-GROUP_MAX = 10173579264                     # 'main' group of the stock super
+GROUP_MAX = 10173579264                     # 'main' group of the stock super (X6833B; read from the phone when it is connected)
 NEED = ['boot', 'vendor_boot', 'vbmeta', 'super']
 CLEAR = ['metadata', 'userdata']
-SUPER_SIZE = 10175676416                    # X6833B
+SUPER_SIZE = 10175676416                    # X6833B; read from the phone when it is connected
 SIZES = {'boot': 64 << 20, 'vendor_boot': 64 << 20, 'init_boot': 8 << 20, 'dtbo': 8 << 20, 'vbmeta': 8 << 20,
          'vbmeta_system': 8 << 20, 'vbmeta_vendor': 8 << 20}
-PRODUCT = 'x6833b'
+PHONES = {'x6833b': 'Infinix Note 30 (X6833B)', 'x678b': 'Infinix Note 30 Pro (X678B)'}
+PRODUCT = 'x6833b'                          # the connected phone (Phone.check), else --phone
+
+def which(product):
+    """fastboot product -> PHONES key, or None"""
+    return next((k for k in PHONES if k in product.lower()), None)
 FIRMWARE = ['tee', 'scp', 'sspm', 'spmfw', 'mcupm', 'gz', 'dpm', 'pi_img', 'tkv', 'md1img', 'connsys_bt', 'connsys_gnss', 'connsys_wifi']
 
 class Stop(Exception): pass
@@ -252,7 +258,7 @@ def prepare(zp, work):
     if meta:
         m = dict(l.split('=', 1) for l in z.read(meta).decode('utf-8', 'replace').splitlines() if '=' in l)
         if m.get('pre-device') and PRODUCT not in m['pre-device'].lower(): raise Stop('this ROM is for %s, not for the %s' % (m['pre-device'], PRODUCT.upper()))
-    elif PRODUCT not in os.path.basename(zp).lower(): print('NOTE: the zip does not say which phone it is for. Make sure it is an X6833B ROM.')
+    elif PRODUCT not in os.path.basename(zp).lower(): print('NOTE: the zip does not say which phone it is for. Make sure it is an %s ROM.' % PRODUCT.upper())
     pay = next((n for n in names if os.path.basename(n) == 'payload.bin'), None)
     if pay:
         f = z.open(pay)
@@ -336,8 +342,10 @@ class Phone:
     def check(s, rom):
         dev = [l for l in subprocess.run(['fastboot', 'devices'], capture_output=True, text=True).stdout.splitlines() if l.strip()]
         if len(dev) != 1 and len(s.base) == 1: raise Stop('connect one phone in fastboot mode (found %d)' % len(dev))
-        pr = s.run('getvar', 'product')
-        if PRODUCT not in pr.lower(): raise Stop('this is not an X6833B: ' + pr.splitlines()[0])
+        global PRODUCT
+        pr = s.run('getvar', 'product'); k = which(pr)
+        if not k: raise Stop('this phone is not supported (%s): only %s' % (pr.splitlines()[0], ', '.join(PHONES.values())))
+        PRODUCT = k
         if 'current-slot: a' not in s.run('getvar', 'current-slot'): raise Stop('the phone must run from slot a')
         try: l = s.run('oem', 'rom', 'list')
         except Stop: raise Stop('this Morpheus has no multi-boot (2.0 or newer is needed)')
@@ -350,13 +358,24 @@ class Phone:
         if roms[rom] == 'active': raise Stop('ROM %d is active: switch to another ROM first' % rom)
         if roms[rom] == 'incomplete': raise Stop('ROM %d has missing partitions' % rom)
         return roms[rom]
+    def super_size(s, rom, work):
+        """every ROM's super is as big as Main's: read the running ROM's super header (size, group) and check it against
+        the size Morpheus lists for the target ROM"""
+        global SUPER_SIZE, GROUP_MAX
+        t = os.path.join(work, 'super_head.img'); s.fetch('super', t, 12288 + 65536)
+        with open(t, 'rb') as f: m = lp_read(f)
+        os.remove(t); g = [x for n, x in m['groups'] if n.startswith('main')]
+        listed = re.search(r'%d: (?:Main|ROM \d), \w+, system ([\d.]+) GB' % rom, s.run('oem', 'rom', 'list'))
+        if not listed or abs(float(listed.group(1)) - m['size'] / 1e9) > 0.051:
+            raise Stop('the super size of the phone (%.2f GB) does not match ROM %d (%s)' % (m['size'] / 1e9, rom, listed.group(1) + ' GB' if listed else 'no size listed'))
+        SUPER_SIZE = m['size']; GROUP_MAX = g[0] if g and g[0] else SUPER_SIZE - (2 << 20)
     def raw(s):
         here = os.path.dirname(os.path.abspath(__file__)); py = os.path.join(here, '..', '.venv', 'bin', 'python')
         return os.environ.get('MORPHEUS_FBFETCH', '').split() or ([py, '-I'] if os.path.exists(py) else [sys.executable]) + [os.path.join(here, 'fbfetch.py')]
     def check_reader(s):
         """before anything is written: does reading back work on this PC?"""
         r = subprocess.run(s.raw() + ['--cmd', 'getvar:product'], capture_output=True, text=True)
-        if r.returncode or PRODUCT not in r.stdout.lower():
+        if r.returncode or which(r.stdout) != PRODUCT:
             raise Stop('the USB reader (fbfetch.py) does not work on this PC: %s\nInstall its packages: pip install pyusb libusb-package' % ((r.stderr or r.stdout).strip().splitlines() or ['?'])[-1])
     def fetch(s, part, path, size=None):
         """whole partition, or its first `size` bytes. lk publishes sizes for a few partitions only and the fastboot program
@@ -419,6 +438,7 @@ def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument('zip'); a.add_argument('--rom', type=int, default=2, choices=range(1, 8), help='1 = Main (update only), 2..7 = extra ROMs; default 2'); a.add_argument('--prepare-only', action='store_true')
     a.add_argument('--keep-data', action='store_true'); a.add_argument('--no-firmware-check', action='store_true'); a.add_argument('--yes', action='store_true', help="don't ask")
+    a.add_argument('--phone', choices=sorted(PHONES), default='x6833b', help='with --prepare-only and no phone connected: which phone (only x6833b; the X678B needs the phone connected)')
     a.add_argument('--work', help='folder for the unpacked images (default: next to the zip)'); a.add_argument('-s', '--serial'); o = a.parse_args()
     work = None
     try:
@@ -427,7 +447,9 @@ def main():
         if not o.prepare_only:                      # before the long unpacking
             if not shutil.which('fastboot'): raise Stop('fastboot was not found: install the Android platform-tools and add their folder to PATH')
             ph.check(o.rom); ph.check_reader()
+        elif o.phone != 'x6833b': raise Stop('the %s super size is read from the phone: connect it in fastboot and leave out --prepare-only' % o.phone.upper())
         work = o.work or tempfile.mkdtemp(prefix='morpheus-rom-', dir=os.path.dirname(os.path.abspath(o.zip))); os.makedirs(work, exist_ok=True)
+        if not o.prepare_only: ph.super_size(o.rom, work)
         if shutil.disk_usage(work).free < 2*SUPER_SIZE + (1 << 30): print('NOTE: little free space on this disk, up to 21 GB may be needed')
         out, skip, fw = prepare(o.zip, work); miss = [n for n in BORROW if n not in out]
         if miss: print('\nNot in the zip, %s: ' % ('Main keeps its own' if o.rom == 1 else 'the running ROM\'s copy will be used') + ', '.join(miss))

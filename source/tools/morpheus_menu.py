@@ -81,7 +81,9 @@ def phone():
     if any('no permissions' in x for x in l): raise M.Stop('Linux does not allow USB access to the phone. Ubuntu / Debian:\n  sudo apt install android-sdk-platform-tools-common\n  then unplug the phone and connect it again')
     if len(l) > 1: raise M.Stop('more than one phone is connected: leave only one')
     p = M.Phone()
-    if M.PRODUCT not in p.run('getvar', 'product').lower(): raise M.Stop('this phone is not an X6833B')
+    pr = p.run('getvar', 'product'); k = M.which(pr)
+    if not k: raise M.Stop('this phone is not supported: only ' + ', '.join(M.PHONES.values()))
+    M.PRODUCT = k
     m = re.search(r'current-slot: _?(\w)', p.run('getvar', 'current-slot')); slot = m.group(1) if m else '?'
     try: t = p.run('oem', 'rom', 'list')
     except M.Stop: raise M.Stop('this phone has no Morpheus 2.0 or newer')
@@ -90,7 +92,7 @@ def phone():
     return slot, roms
 
 def show(slot, roms):
-    print('\nPhone: X6833B, slot ' + slot)
+    print('\nPhone: %s, slot %s' % (M.PHONES[M.PRODUCT], slot))
     for n, name, state, text in roms: print('  %d  %-6s %-11s %s' % (n, name, state, text))
     if len(roms) == 1: print('  The storage is not split yet. On the phone: Select ROM > ROM storage > Split storage.\n  THE SPLIT ERASES ALL APPS, PHOTOS AND FILES ON MAIN. Back up to a PC first.')
     if slot != 'a': print('  Slot %s is active: multi-boot works from slot a only (see the slot b note in the guide).' % slot)

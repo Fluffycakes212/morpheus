@@ -34,8 +34,8 @@ on an SD card. It lives in the bootloader (lk), so it works before Android and b
 
 > [!NOTE]
 > **X678B users:** back up your current lk first and flash one slot, as on the X6833B. SD card support uses the X6833B's pin and
-> power settings (same chip). The PC installer (`morpheus-installer.zip`) is X6833B-only for now: it refuses other phones until
-> the X678B's super size is known. Details: [X678B port notes](source/docs/X678B_PORT.md). Please [report](#feedback-and-bugs) what happens.
+> power settings (same chip). The PC installer (`morpheus-installer.zip`) works on the X678B too (it reads the super
+> size from the phone); that part is not tested on an X678B yet. Details: [X678B port notes](source/docs/X678B_PORT.md). Please [report](#feedback-and-bugs) what happens.
 
 Each file only works on its own phone. Both need the phone to already run **Fenrir** for that model.
 
@@ -65,7 +65,7 @@ From [Releases](https://github.com/Fluffycakes212/morpheus/releases/latest):
 |---|---|
 | `morpheus-2.1-x6833b.bin` | Current version, Infinix Note 30 (X6833B) |
 | `morpheus-2.1-x678b.bin` | Current version, Infinix Note 30 Pro (X678B) |
-| `morpheus-installer.zip` | PC menu that installs a ROM zip into an extra ROM or updates Main: `morpheus.sh` (Linux), `Morpheus.bat` (Windows, not tested yet) |
+| `morpheus-installer.zip` | PC menu that installs a ROM zip into an extra ROM or updates Main: `morpheus.sh` (Linux), `Morpheus.bat` (Windows, not tested yet). X6833B and X678B |
 | `morpheus-commands.txt` | All commands on one page |
 | `morpheus-2.1-source.zip` | Source code and build script |
 

@@ -9,7 +9,7 @@
 - working volume and power buttons (the menu has no touch)
 - Morpheus 2.1, running from slot a
 - a FAT32 microSD card in the phone and the battery above 30 %
-- a PC with `morpheus-installer.zip` extracted, and a ROM zip for the X6833B (don't extract that one)
+- a PC with `morpheus-installer.zip` extracted, and a ROM zip for your phone, X6833B or X678B (don't extract that one)
 
 **Part 1: split the storage** (on the phone, only once; **this erases all apps, photos and files on Main**)
 1. Restart the phone and press a volume key to stop the timer. Volume keys move, the power key selects.

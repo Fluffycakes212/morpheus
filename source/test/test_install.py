@@ -107,7 +107,7 @@ def tool(*a, **st):
     json.dump(dict(dict(product='x6833b_h894', roms=['1: Main, active, system 10.2 GB, data 150 GB', '2: ROM 2, empty, system 10.2 GB, data 36.8 GB', 'empty space: 0 GB; tables: ok']), **st), open(STATE, 'w'))
     open(LOG, 'w').close(); r = subprocess.run([sys.executable, TOOL, *a], capture_output=True, text=True, env=dict(os.environ, PATH=B + os.pathsep + os.environ['PATH'], MORPHEUS_FBFETCH=B + '/fastboot RAW'), input='no\n')
     return r, open(LOG).read().split()
-open(T + '/P_tee_a', 'wb').write(P['tee'] + bytes(4096))
+open(T + '/P_tee_a', 'wb').write(P['tee'] + bytes(4096)); open(T + '/P_super', 'wb').write(stock)     # Main's super header (X6833B)
 r, l = tool(ota, '--yes'); ok = r.returncode == 0
 check('install: done, boot blanked first and written last', ok and l[0] == 'r2_boot' and l[-1] == 'r2_boot' and l.index('r2_super') > 0 and l.count('r2_boot') == 2, (r.stderr, l))
 check('install: only r2_ partitions written', l and all(x.startswith('r2_') for x in l) and {'r2_metadata', 'r2_userdata'} <= set(l), l)
@@ -134,10 +134,20 @@ for what, a, st, want in (('Main without --keep-data', [ota, '--rom', '1', '--ye
     r, l = tool(*a, **st); check('%s: stops, nothing written' % what, r.returncode == 1 and want in r.stderr and not l and safe(), (r.stderr, l))
 r, l = tool(ota, *R1, corrupt='super'); check('Main: super read back differs: stops before boot is written', r.returncode == 1 and "Main can't start now" in r.stderr and l.count('boot_a') == 1 and safe(), (r.stderr, l))
 r, l = tool(ota, *R1); check('Main: running it again finishes the update', r.returncode == 0 and l[-1] == 'boot_a' and pm('boot_a') == P['boot'] and safe(), (r.stderr, l))
-for what, a, st, want in (('USB reader missing', [ota, '--yes'], dict(noreader=1), 'No backend'), ('answer "no"', [ota], {}, 'nothing was written'), ('ROM not on the phone', [ota, '--rom', '3', '--yes'], {}, 'no ROM 3'), ('other phone', [ota, '--yes'], dict(product='x678b'), 'not an X6833B'),
+for what, a, st, want in (('USB reader missing', [ota, '--yes'], dict(noreader=1), 'No backend'), ('answer "no"', [ota], {}, 'nothing was written'), ('ROM not on the phone', [ota, '--rom', '3', '--yes'], {}, 'no ROM 3'), ('other phone', [ota, '--yes'], dict(product='x6812b_h6117'), 'not supported'),
+    ('super size differs from the ROM list', [ota, '--yes'], dict(roms=['1: Main, active, system 9.1 GB, data 150 GB', '2: ROM 2, empty, system 9.1 GB, data 36.8 GB', 'tables: ok']), 'does not match'),
     ('ROM 2 active', [ota, '--yes'], dict(roms=['2: ROM 2, active, x', 'tables: ok']), 'active'), ('table not ok', [ota, '--yes'], dict(roms=['2: ROM 2, ready, x', 'tables: NOT ok']), 'repair')):
     r, l = tool(*a, **st); check('%s: stops, nothing written' % what, r.returncode == 1 and want in r.stderr and not l, (r.stderr, l))
 r, l = tool(ota, '--yes', corrupt='r2_dtbo'); check('read back differs: stops before boot is written', r.returncode == 1 and 'read back differs' in r.stderr and l.count('r2_boot') == 1, (r.stderr, l))
 r, l = tool(ota, '--yes', corrupt='r2_super'); check('super read back differs: stops before boot is written', r.returncode == 1 and 'read back differs' in r.stderr and l.count('r2_boot') == 1, (r.stderr, l))
+# ---- X678B: product + super size come from the phone ----
+XS = 9663676416; xg, xm = M.lp_meta([('system_a', 'main_a', 1, [])], [('main_a', XS - (2 << 20)), ('cow', 0)], XS, True)
+open(T + '/P_super', 'wb').write(bytes(4096) + xg + xg + xm)
+x678 = mkzip('x678.zip', {'payload.bin': payload(P, GR), 'META-INF/com/android/metadata': META.replace('X6833B', 'X678B').encode()})
+XR = dict(product='x678b_h894', roms=['1: Main, active, system 9.7 GB, data 150 GB', '2: ROM 2, empty, system 9.7 GB, data 36.8 GB', 'tables: ok'])
+r, l = tool(x678, '--yes', **XR); m2 = M.lp_read(open(T + '/P_r2_super', 'rb')) if r.returncode == 0 else {}
+check('X678B: installed, super built for its size (from the phone)', r.returncode == 0 and m2.get('size') == XS and l[-1] == 'r2_boot', (r.stderr[-300:], m2.get('groups'), l[-3:]))
+r, l = tool(ota, '--yes', **XR); check('X678B: an X6833B ROM is refused, nothing written', r.returncode == 1 and 'not for the X678B' in r.stderr and not l, (r.stderr, l))
+r, l = tool(x678, '--prepare-only', '--phone', 'x678b'); check('X678B: --prepare-only without the phone is refused', r.returncode == 1 and 'read from the phone' in r.stderr, r.stderr)
 check('no leftovers next to the zip', not [x for x in os.listdir(T) if x.startswith('morpheus-rom-')])
 shutil.rmtree(T, ignore_errors=True); print('install: %s' % ('all passed' if not fails else '%d FAILED' % fails)); sys.exit(1 if fails else 0)
