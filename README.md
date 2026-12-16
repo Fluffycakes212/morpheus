@@ -29,7 +29,7 @@ on an SD card. It lives in the bootloader (lk), so it works before Android and b
 ## Supported devices
 | Phone | File | Status |
 |---|---|---|
-| Infinix Note 30 (X6833B) | `morpheus-2.1-x6833b.bin` | Tested (see [Tested devices](#tested-devices)) |
+| Infinix Note 30 (X6833B) | `morpheus-2.1-x6833b.bin` | Tested by tawsif4606 (Telegram) |
 | Infinix Note 30 Pro (X678B) | `morpheus-2.1-x678b.bin` | Tested by hadzz_ext (Telegram) |
 
 > [!NOTE]
