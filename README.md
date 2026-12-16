@@ -1,4 +1,4 @@
-# Morpheus for the Infinix Note 30 (X6833B) and Note 30 Pro (X678B)
+# Morpheus for the Infinix Note 30 (X6833B), Note 30 Pro (X678B) and LH7n
 
 > I was once a beginner, just like you. I bricked my phone multiple times and lost sleep over flashing the wrong recovery or boot image.
 > What made me improve was curiosity, and I know you have it too, because you are reading this. Once you know enough, come and help me
@@ -31,13 +31,20 @@ on an SD card. It lives in the bootloader (lk), so it works before Android and b
 |---|---|---|
 | Infinix Note 30 (X6833B) | `morpheus-2.1-x6833b.bin` | Tested by tawsif4606 (Telegram) |
 | Infinix Note 30 Pro (X678B) | `morpheus-2.1-x678b.bin` | Tested by hadzz_ext (Telegram) |
+| LH7n (firmware V781) | `morpheus-2.1-lh7n.bin` | **Experimental, not tested on a phone.** Built and checked in the screen emulator only |
 
 > [!NOTE]
 > **X678B users:** back up your current lk first and flash one slot, as on the X6833B. SD card support uses the X6833B's pin and
 > power settings (same chip). The PC installer (`morpheus-installer.zip`) is X6833B-only for now: it refuses other phones until
 > the X678B's super size is known. Details: [X678B port notes](source/docs/X678B_PORT.md). Please [report](#feedback-and-bugs) what happens.
 
-Each file only works on its own phone. Both need the phone to already run **Fenrir** for that model.
+> [!CAUTION]
+> **LH7n is experimental.** Nobody has run `morpheus-2.1-lh7n.bin` on a phone yet. Its base is the lk in Gray Raven's
+> OxygenOS port for the LH7n ("Fenrir included"). Only flash it if you can already reflash lk from BootROM mode and have a
+> backup of your current lk; flash one slot and keep the other as it is. SD card settings are copied from the X6833B (same
+> chip). Details: [LH7n port notes](source/docs/LH7N_PORT.md). Please [report](#feedback-and-bugs) what happens.
+
+Each file only works on its own phone. Every file needs the phone to already run **Fenrir** for that model.
 
 ## Where do you want to go?
 | Page | What you find there |
@@ -65,6 +72,7 @@ From [Releases](https://github.com/Fluffycakes212/morpheus/releases/latest):
 |---|---|
 | `morpheus-2.1-x6833b.bin` | Current version, Infinix Note 30 (X6833B) |
 | `morpheus-2.1-x678b.bin` | Current version, Infinix Note 30 Pro (X678B) |
+| `morpheus-2.1-lh7n.bin` | Current version, LH7n, **experimental (not tested)** |
 | `morpheus-installer.zip` | PC menu that installs a ROM zip into an extra ROM or updates Main: `morpheus.sh` (Linux), `Morpheus.bat` (Windows, not tested yet) |
 | `morpheus-commands.txt` | All commands on one page |
 | `morpheus-2.1-source.zip` | Source code and build script |
@@ -116,6 +124,7 @@ Hide your serial number and IMEI in screenshots.
   post for the base file and its sharing terms.
 - **Fenrir for the X6833B and X678B**: KazeTheLight, on Telegram (X6833B testing: yuutazen and mozzkaa).
 - **Testing**: @tawsif4606; hadzz_ext on Telegram (X678B).
+- **LH7n base lk**: Gray Raven's Team (OxygenOS port, Fenrir included).
 - **font_10x18**: from AOSP `bootable/recovery` (Apache License 2.0).
 
 ## License
