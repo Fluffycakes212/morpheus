@@ -6,7 +6,7 @@
 # and the font/strings/boot-reason tables were compared byte for byte. Panel: nt37703 AMOLED 1080x2400.
 # Differences that matter: text ends at 0x8b000 (tail cave 1092 B, x6833b 2631 B), rodata padding only 72 B,
 # so the chain is reordered (build/build_x678b.sh: noblow + freespace before Morpheus) and chunk B is split.
-# NOT tested on a phone. SD board values (board.h) are copied from the X6833B (same SoC; unverified here).
+# Tested on an X678B by hadzz_ext (Telegram), 2026-12-16. SD board values (board.h) are copied from the X6833B (same SoC; unverified here).
 
 NAME = "x678b"
 MODEL = "Infinix Note 30 Pro (X678B)"

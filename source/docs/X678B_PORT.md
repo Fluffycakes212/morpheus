@@ -1,6 +1,6 @@
 # Morpheus 2.1 for the Infinix Note 30 Pro (X678B)
 
-Port of the X6833B release 2.1 to the X678B. **PC build + emulator only, never run on a phone.**
+Port of the X6833B release 2.1 to the X678B. Built and emulator-tested here; **tested on an X678B by hadzz_ext (Telegram), 2026-12-16.**
 
 | | |
 |---|---|
@@ -39,7 +39,7 @@ MORPHEUS_REL=2.1 .venv/bin/python -I test/emu.py out/x678b/morpheus-2.1-x678b.bi
 charger, fastboot screen + LOG, storage backup/restore/delete, multiboot split/switch/refusals/repair).
 The X6833B release still rebuilds byte-identical (43d24ec6) after the builder changes.
 
-## Not verified (no X678B here)
+## Not verified by us (tester reports welcome)
 - Anything the emulator can't see: preloader -> lk hand-off, real keys, panel, USB.
 - SD card: `board.h` is the X6833B's (msdc1 pins 71-76, PMIC VMCH/VMC, card detect GPIO 7). Same SoC, but the
   card-detect pin and regulators on the X678B were not checked (needs its device tree: `/sys/firmware/fdt`).

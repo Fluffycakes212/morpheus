@@ -2,7 +2,7 @@
 [< Back to the main page](../README.md)
 
 **Infinix Note 30 (X6833B) and Note 30 Pro (X678B) only, each with its own file.** A wrong lk can brick your phone.
-The X678B file is **not tested on a phone yet**: only use it if you can already reflash lk from BootROM mode.
+The X678B file was tested by hadzz_ext (Telegram).
 
 ## Before you start
 Stock or custom ROM does not matter: Morpheus only replaces the lk, not Android. What matters is whether
