@@ -39,6 +39,14 @@ on an SD card. It lives in the bootloader (lk), so it works before Android and b
 
 Each file only works on its own phone. Both need the phone to already run **Fenrir** for that model.
 
+### Coming soon
+| Device | Status |
+|---|---|
+| TECNO POVA 5 (LH7n) | In progress, not released yet |
+| TECNO MegaPad 11 (T1101) | In progress, not released yet |
+
+No files for these yet. Please don't flash a build from another device on them.
+
 ## Where do you want to go?
 | Page | What you find there |
 |---|---|
