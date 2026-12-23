@@ -1,5 +1,3 @@
-<img src="images/1_boot_manager.png" align="right" width="200" alt="The Morpheus boot menu">
-
 # Project Morpheus
 **Several ROMs on one phone, SD card backups and a boot menu, for Infinix and TECNO devices.**
 
@@ -32,20 +30,16 @@ on an SD card. It lives in the bootloader (lk), so it works before Android and b
 | [For developers](docs/developers.md) | All commands, ignored partitions, building, porting, test setups |
 | [Changelog](CHANGELOG.md) | What changed in each version, in short |
 
-<br clear="right">
-
-<details>
-<summary><b>Screenshots</b></summary>
-
-| Boot menu | Choose a ROM | Split the storage |
-|:---:|:---:|:---:|
-| <img src="images/1_boot_manager.png" width="230" alt="Boot menu"> | <img src="images/2_select_rom.png" width="230" alt="Choose a ROM"> | <img src="images/3_split_storage.png" width="230" alt="Split the storage"> |
-
-| Back up | Restore | Fastboot |
-|:---:|:---:|:---:|
-| <img src="images/4_backup.png" width="230" alt="Back up"> | <img src="images/5_restore.png" width="230" alt="Restore"> | <img src="images/6_fastboot.png" width="230" alt="Fastboot"> |
-
-</details>
+<p align="center">
+  <img src="images/1_boot_manager.png" width="250" alt="Boot manager">
+  <img src="images/2_select_rom.png" width="250" alt="Select ROM">
+  <img src="images/3_split_storage.png" width="250" alt="Split storage">
+</p>
+<p align="center">
+  <img src="images/4_backup.png" width="250" alt="Back up partitions">
+  <img src="images/5_restore.png" width="250" alt="Restore a backup">
+  <img src="images/6_fastboot.png" width="250" alt="Fastboot mode">
+</p>
 
 ## Supported devices
 | Phone | File | Status |
