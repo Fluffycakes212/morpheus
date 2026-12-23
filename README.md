@@ -1,4 +1,7 @@
-# Morpheus for the Infinix Note 30 (X6833B), Note 30 Pro (X678B), TECNO POVA 5 (LH7n) and MegaPad 11 (T1101)
+# Morpheus: one phone, many ROMs
+**A boot manager for Infinix and TECNO devices. Pick your ROM every time you turn on your phone.**
+
+Works on: [Note 30 · Note 30 Pro · POVA 5 · MegaPad 11](#supported-devices)
 
 Morpheus lets you install **several ROMs on one phone** and choose one when the phone starts. It also backs up and restores partitions
 on an SD card. It lives in the bootloader (lk), so it works before Android and before any recovery. It is not a ROM.
