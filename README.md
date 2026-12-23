@@ -1,4 +1,4 @@
-# Morpheus for the Infinix Note 30 (X6833B) and Note 30 Pro (X678B)
+# Morpheus for the Infinix Note 30 (X6833B), Note 30 Pro (X678B) and TECNO POVA 5 (LH7n)
 
 > I was once a beginner, just like you. I bricked my phone multiple times and lost sleep over flashing the wrong recovery or boot image.
 > What made me improve was curiosity, and I know you have it too, because you are reading this. Once you know enough, come and help me
@@ -31,21 +31,26 @@ on an SD card. It lives in the bootloader (lk), so it works before Android and b
 |---|---|---|
 | Infinix Note 30 (X6833B) | `morpheus-2.1-x6833b.bin` | Tested by tawsif4606 (Telegram) |
 | Infinix Note 30 Pro (X678B) | `morpheus-2.1-x678b.bin` | Tested by hadzz_ext (Telegram) |
+| TECNO POVA 5 (LH7n) | `morpheus-2.1-lh7n.bin` | Tested by obsvg216 |
 
 > [!NOTE]
 > **X678B users:** back up your current lk first and flash one slot, as on the X6833B. SD card support uses the X6833B's pin and
 > power settings (same chip). The PC installer (`morpheus-installer.zip`) works on the X678B too (it reads the super
 > size from the phone); that part is not tested on an X678B yet. Details: [X678B port notes](source/docs/X678B_PORT.md). Please [report](#feedback-and-bugs) what happens.
 
-Each file only works on its own phone. Both need the phone to already run **Fenrir** for that model.
+> [!NOTE]
+> **POVA 5 (LH7n) users:** back up your current lk first and flash one slot. The file is built on the lk from firmware V781 (Gray Raven's
+> OxygenOS port, Fenrir included). SD card support uses the X6833B's pin and power settings (same chip). The PC installer does
+> not support the POVA 5 yet. Details: [LH7n port notes](source/docs/LH7N_PORT.md). Please [report](#feedback-and-bugs) what happens.
+
+Each file only works on its own phone. Every file needs the phone to already run **Fenrir** for that model.
 
 ### Coming soon
 | Device | Status |
 |---|---|
-| TECNO POVA 5 (LH7n) | In progress, not released yet |
 | TECNO MegaPad 11 (T1101) | In progress, not released yet |
 
-No files for these yet. Please don't flash a build from another device on them.
+No file for it yet. Please don't flash a build from another device on it.
 
 ## Where do you want to go?
 | Page | What you find there |
@@ -73,7 +78,8 @@ From [Releases](https://github.com/Fluffycakes212/morpheus/releases/latest):
 |---|---|
 | `morpheus-2.1-x6833b.bin` | Current version, Infinix Note 30 (X6833B) |
 | `morpheus-2.1-x678b.bin` | Current version, Infinix Note 30 Pro (X678B) |
-| `morpheus-installer.zip` | PC menu that installs a ROM zip into an extra ROM or updates Main: `morpheus.sh` (Linux), `Morpheus.bat` (Windows, not tested yet). X6833B and X678B |
+| `morpheus-2.1-lh7n.bin` | Current version, TECNO POVA 5 (LH7n) |
+| `morpheus-installer.zip` | PC menu that installs a ROM zip into an extra ROM or updates Main: `morpheus.sh` (Linux), `Morpheus.bat` (Windows, not tested yet). X6833B and X678B, not the POVA 5 |
 | `morpheus-commands.txt` | All commands on one page |
 | `morpheus-2.1-source.zip` | Source code and build script |
 
@@ -93,6 +99,7 @@ Hide your serial number and IMEI in screenshots.
 |---|---|---|---|
 | Infinix Note 30 (X6833B), MediaTek MT6789 | Project Infinity, Android 17 (CP2A.260605.016) | Trinity 5.10.269 (KagamiChihiro + KernelSU Next) | Fenrir lk, reports locked / green, Tested by tawsif4606|
 | Infinix Note 30 Pro (X678B), MediaTek MT6789 | not reported | not reported | Fenrir lk (X678B). Tested by hadzz_ext (Telegram) |
+| TECNO POVA 5 (LH7n), MediaTek MT6789 | not reported | not reported | Fenrir lk (LH7n). Tested by obsvg216 |
 
 > [!NOTE]
 > **From the developer**
@@ -123,7 +130,8 @@ Hide your serial number and IMEI in screenshots.
 - **Fenrir** ([vrtcode/fenrir](https://github.com/vrtcode/fenrir)): the patched lk Morpheus is built on. See the Fenrir
   post for the base file and its sharing terms.
 - **Fenrir for the X6833B and X678B**: KazeTheLight, on Telegram (X6833B testing: yuutazen and mozzkaa).
-- **Testing**: @tawsif4606; hadzz_ext on Telegram (X678B).
+- **Testing**: @tawsif4606; hadzz_ext on Telegram (X678B); obsvg216 (POVA 5, LH7n).
+- **LH7n base lk**: Gray Raven (OxygenOS port, Fenrir included).
 - **font_10x18**: from AOSP `bootable/recovery` (Apache License 2.0).
 
 ## License

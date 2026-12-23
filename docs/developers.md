@@ -109,11 +109,12 @@ Get Fenrir from its own channel, then:
 
     source/build.sh <fenrir lk image>                               (X6833B)
     MORPHEUS_DEVICE=x678b source/build.sh <X678B fenrir lk image>   (X678B)
+    MORPHEUS_DEVICE=lh7n source/build.sh <LH7n fenrir lk image>     (POVA 5, LH7n)
 
 The output matches the checksums in `SHA256SUMS`. Add `--test` to also run the unit tests and the screen emulator.
 
 ## Porting to another phone
-All phone-specific addresses are in one folder per phone, `source/build/devices/<phone>/` (`x6833b`, `x678b`).
+All phone-specific addresses are in one folder per phone, `source/build/devices/<phone>/` (`x6833b`, `x678b`, `lh7n`).
 `source/tools/portmap.py` finds the X6833B addresses in another lk built from the same source; the X678B port and what had
 to change for its smaller lk are in [`source/docs/X678B_PORT.md`](../source/docs/X678B_PORT.md). To port Morpheus, make a folder for
 your phone and fill it in; the guide is [`source/docs/PORTING.md`](../source/docs/PORTING.md). A wrong address means lk

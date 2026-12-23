@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Test of tools/morpheus_install.py: payload.bin reader, super image builder (against the header of the stock super.img),
 # zip checks, and what it sends to the phone (a fake `fastboot` that records every command). No phone needed.
-import shutil, sys, os, io, struct, zipfile, hashlib, bz2, lzma, gzip, random, tempfile, json, stat, subprocess
+import shutil, sys, os, io, struct, zipfile, hashlib, bz2, lzma, gzip, random, tempfile, json, stat, subprocess, zlib
 HERE = os.path.dirname(os.path.abspath(__file__)); TOOL = os.path.join(HERE, '..', 'tools', 'morpheus_install.py')
 sys.path.insert(0, os.path.dirname(TOOL)); import morpheus_install as M
 fails = 0
@@ -59,6 +59,32 @@ for what, zp, want in (
     r, e = prep(zp); check('refused: ' + what, r is None and want in e, e)
 sup = open(out['super'], 'rb').read(); flat = mkzip('flat.zip', dict({'X/%s_a.img' % n: P[n] for n in M.BOOT}, **{'X/super.img': sup, 'X/lk_a.img': P['lk'], 'X/preloader.bin': P['lk'], 'X/nvram.img': P['lk'], 'X/metadata.img': P['lk']}))
 r, e = prep(flat); check('image package accepted; nvram, metadata, lk, preloader skipped', r and open(r[0]['super'], 'rb').read() == sup and set(r[1]) == {'lk', 'preloader', 'nvram', 'metadata'}, e or r[1])
+def simg(d, bs=4096, crc=True):             # Android sparse image (like img2simg): raw, fill and don't-care chunks
+    assert len(d) % bs == 0; ch = []; i = 0
+    while i < len(d) // bs:
+        b = d[i*bs:(i + 1)*bs]; j = i + 1
+        if not any(b):
+            while j < len(d) // bs and not any(d[j*bs:(j + 1)*bs]): j += 1
+            ch.append(struct.pack('<HHII', 0xcac3, 0, j - i, 12))
+        elif b == b[:4] * (bs // 4):
+            while j < len(d) // bs and d[j*bs:(j + 1)*bs] == b: j += 1
+            ch.append(struct.pack('<HHII', 0xcac2, 0, j - i, 16) + b[:4])
+        else:
+            while j < len(d) // bs and any(d[j*bs:(j + 1)*bs]) and d[j*bs:(j + 1)*bs] != d[j*bs:j*bs + 4] * (bs // 4): j += 1
+            ch.append(struct.pack('<HHII', 0xcac1, 0, j - i, 12 + (j - i)*bs) + d[i*bs:j*bs])
+        i = j
+    if crc: ch.append(struct.pack('<HHII', 0xcac4, 0, 0, 16) + struct.pack('<I', zlib.crc32(d)))
+    return struct.pack('<IHHHHIIII', 0xed26ff3a, 1, 0, 28, 12, bs, len(d) // bs, len(ch), 0) + b''.join(ch)
+sup2 = sup + b'\x5a\xa5\x5a\xa5' * 4096 + bytes(3 * 4096) + blob(8192)     # a fill run and a hole as well
+for tag, zf in (('super.img', {'X/super.img': simg(sup2)}), ('super.img without crc chunk, 512 B blocks', {'X/super.img': simg(sup2, 512, False)})):
+    r, e = prep(mkzip('sp.zip', dict({'X/%s_a.img' % n: P[n] for n in M.BOOT}, **zf)))
+    check('sparse %s: expanded == the plain image' % tag, r and open(r[0]['super'], 'rb').read() == sup2, e)
+r, e = prep(mkzip('sp.zip', dict({'X/%s_a.img' % n: P[n] for n in M.BOOT}, **{'X/super.img': simg(sup2)[:-40000]})))
+check('sparse super.img cut short: refused', r is None and 'ends too early' in e, e)
+r, e = prep(mkzip('sp.zip', dict({'X/%s_a.img' % n: P[n] for n in M.BOOT}, **{'X/super.img': simg(sup2)[:4] + b'\2' + simg(sup2)[5:]})))
+check('sparse super.img of an unknown version: refused', r is None and 'unknown sparse' in e, e)
+r, e = prep(mkzip('sp.zip', dict({'X/%s_a.img' % n: P[n] for n in M.BOOT}, **{'X/super.img': simg(sup2), 'X/tee_a.img': simg(P['tee'])})))
+check('sparse firmware (tee): not compared, no false warning later', r and 'tee' not in r[2] and 'tee' in r[1], e or r[2])
 r, e = prep(mkzip('z.zip', {'payload.bin': payload(dict(P, init_boot=bytes(32768)), GR)})); check('blank init_boot (stock ROM) accepted', r and not any(open(r[0]['init_boot'], 'rb').read()), e)
 for n, d in (('init_boot', bytes(16) + blob(32752)), ('boot', bytes(65536))):
     r, e = prep(mkzip('y.zip', {'payload.bin': payload(dict(P, **{n: d}), GR)})); check('%s without its magic refused' % n, r is None and 'does not look like' in e, e)
@@ -73,6 +99,11 @@ check('recovery zip: boot + vendor_boot (from recovery.img) + super; fenrir.bin 
 f = open(r[0]['super'], 'rb'); m = M.lp_read(f); d = {}
 for n, gr, at, ex in m['parts']: f.seek(0); d[n] = b''.join((f.seek(a*512), f.read(c*512))[1] for a, c in ex)
 check('recovery zip: super holds the images', all(d[n + '_a'] == x for n, x in E.items()) and {g for _, g, _, _ in m['parts']} == {'main_a', 'main_b'})
+r, e = prep(mkzip('X6833B-rec-sparse.zip', dict(RF, **{'system.img.zst': zs(simg(E['system']))}))); d = {}
+if r:
+    f = open(r[0]['super'], 'rb'); m = M.lp_read(f)
+    for n, gr, at, ex in m['parts']: d[n] = b''.join((f.seek(a*512), f.read(c*512))[1] for a, c in ex)
+check('recovery zip with a sparse system.img.zst: expanded into super', r and d.get('system_a') == E['system'], e)
 for what, x, want in (('damaged .zst', {'vendor.img.zst': RF['vendor.img.zst'][:5000]}, 'damaged'), ('system not a file system', {'system.img.zst': zs(blob(9000))}, 'neither'), ('no boot', {'boot.img.zst': None}, 'no boot')):
     r, e = prep(mkzip('X6833B-bad.zip', {k: v for k, v in dict(RF, **x).items() if v is not None})); check('recovery zip refused: ' + what, r is None and want in e, e)
 for bad in ((1, 'userdata'), (1, 'metadata'), (1, 'lk'), (0, 'boot'), (8, 'boot'), (2, 'lk'), (2, 'nvram')):

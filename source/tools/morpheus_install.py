@@ -185,6 +185,45 @@ def zst_size(z, name):
     with z.open(name) as f: n = zstandard.frame_content_size(f.read(64))
     return n if n >= 0 else None
 
+def copy_out(src, o, name):
+    """stream -> file with holes for zeros; an Android sparse image (simg) is expanded to the plain image on the way"""
+    def rd(n):
+        b = b''
+        while len(b) < n and (c := src.read(n - len(b))): b += c
+        return b
+    h = rd(28)
+    if h[:4] != b'\x3a\xff\x26\xed':
+        b = h
+        while b: o.seek(len(b), 1) if not any(b) else o.write(b); b = src.read(4 << 20)
+        return
+    major, _, fhs, chs, bs, blocks, chunks = struct.unpack_from('<HHHHIII', h, 4)
+    if major != 1 or fhs < 28 or chs < 12 or not bs or bs % 4: raise Stop('%s: unknown sparse image version' % name)
+    rd(fhs - 28); at = 0
+    for _ in range(chunks):
+        c = rd(chs)
+        if len(c) < 12: raise Stop('%s: the sparse image ends too early' % name)
+        typ, _, nblk, total = struct.unpack_from('<HHII', c); rd(chs - 12); body = total - chs; size = nblk * bs
+        if typ == 0xcac1:                               # raw
+            if body != size: raise Stop('%s: damaged sparse image' % name)
+            left = size
+            while left:
+                b = rd(min(left, 4 << 20))
+                if not b: raise Stop('%s: the sparse image ends too early' % name)
+                o.seek(len(b), 1) if not any(b) else o.write(b); left -= len(b)
+        elif typ == 0xcac2:                             # fill with a 4-byte value
+            v = rd(4)
+            if body != 4 or len(v) < 4: raise Stop('%s: damaged sparse image' % name)
+            if not any(v): o.seek(size, 1)
+            else:
+                piece = v * ((1 << 20) // 4); left = size
+                while left: k = min(left, len(piece)); o.write(piece[:k]); left -= k
+        elif typ == 0xcac3: rd(body); o.seek(size, 1)   # don't care
+        elif typ == 0xcac4: rd(body); continue          # crc32: no data
+        else: raise Stop('%s: damaged sparse image (chunk type %#x)' % (name, typ))
+        at += nblk
+    if at != blocks: raise Stop('%s: damaged sparse image (%d of %d blocks)' % (name, at, blocks))
+    o.truncate(blocks * bs)
+
 def unpack(z, name, path):
     """one zip entry -> file with holes for zeros; .zst is decompressed"""
     with z.open(name) as i, open(path, 'wb') as o:
@@ -203,8 +242,8 @@ def unpack(z, name, path):
                     except OSError: pass
             t = threading.Thread(target=feed); t.start(); src = p.stdout
         else: src = i
-        try:
-            while (b := src.read(4 << 20)): o.seek(len(b), 1) if not any(b) else o.write(b)
+        try: copy_out(src, o, name)
+        except Stop: raise
         except Exception as e:
             if p or type(e).__name__ != 'ZstdError': raise
             raise Stop('%s: the zip is damaged' % name)
@@ -295,16 +334,17 @@ def prepare(zp, work):
             if not src: continue
             print('  unpacking %-16s %8.1f MB' % (n, z.getinfo(src).file_size/1e6)); out[n] = os.path.join(work, n + '.img')
             with z.open(src) as i, open(out[n], 'wb') as o:
-                while (b := i.read(4 << 20)): o.seek(len(b), 1) if not any(b) else o.write(b)
-                o.truncate()
+                copy_out(i, o, n + '.img'); o.truncate()
         skip = sorted({re.sub('_[ab]$', '', n) for n in files} - set(out) - {'super'})
         for n in FIRMWARE:
             src = files.get(n + '_a') or files.get(n)
             if src:
-                h = hashlib.sha256()
+                h = hashlib.sha256(); sparse = False
                 with z.open(src) as i:
-                    while (b := i.read(4 << 20)): h.update(b)
-                fw[n] = (z.getinfo(src).file_size, h.hexdigest())
+                    while (b := i.read(4 << 20)):
+                        if i.tell() == len(b) and b[:4] == b'\x3a\xff\x26\xed': sparse = True; break   # can't be compared as it is
+                        h.update(b)
+                if not sparse: fw[n] = (z.getinfo(src).file_size, h.hexdigest())
     check(out); return out, skip, fw
 
 def check(out, lent=()):
@@ -314,7 +354,8 @@ def check(out, lent=()):
         sz = os.path.getsize(t)
         if n == 'super':
             with open(t, 'rb') as f:
-                if f.read(4) == b'\x3a\xff\x26\xed': raise Stop('super.img is in the sparse format: convert it with simg2img first')
+                if f.read(4) == b'\x3a\xff\x26\xed': raise Stop('super.img is still in the sparse format')
+                f.seek(0)
                 m = lp_read(f)
             if sz > SUPER_SIZE or m['size'] > SUPER_SIZE: raise Stop('super.img is too big for this phone')
             if any(p[0].endswith('-cow') for p in m['parts']): print('NOTE: this super.img was read from a phone in the middle of an update. Such a ROM may not start.')

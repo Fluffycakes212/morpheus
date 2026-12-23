@@ -44,9 +44,30 @@ def get_fastboot():
     if not WIN: os.chmod(os.path.join(PT, 'fastboot'), 0o755)
 
 def fastboot_version():
-    if os.path.isdir(PT) and PT not in os.environ['PATH'].split(os.pathsep): os.environ['PATH'] = PT + os.pathsep + os.environ['PATH']
-    if not shutil.which('fastboot'): return 0
-    m = re.search(r'fastboot version (\d+)', subprocess.run(['fastboot', '--version'], capture_output=True, text=True).stdout); return int(m.group(1)) if m else 0
+    if os.path.isdir(PT):
+        paths = os.environ['PATH'].split(os.pathsep)
+        paths = [
+            p for p in paths
+            if os.path.normcase(os.path.abspath(p)) !=
+               os.path.normcase(os.path.abspath(PT))
+        ]
+        os.environ['PATH'] = PT + os.pathsep + os.pathsep.join(paths)
+
+    if not shutil.which('fastboot'):
+        return 0
+
+    say('INFO', 'Using Fastboot: ' + shutil.which('fastboot'))
+
+    m = re.search(
+        r'fastboot version (\d+)',
+        subprocess.run(
+            ['fastboot', '--version'],
+            capture_output=True,
+            text=True
+        ).stdout
+    )
+
+    return int(m.group(1)) if m else 0
 
 def usb_ok():
     r = subprocess.run(M.Phone().raw() + ['--check'], capture_output=True, text=True); return r.returncode == 0
@@ -85,8 +106,12 @@ def phone():
     if not k: raise M.Stop('this phone is not supported: only ' + ', '.join(M.PHONES.values()))
     M.PRODUCT = k
     m = re.search(r'current-slot: _?(\w)', p.run('getvar', 'current-slot')); slot = m.group(1) if m else '?'
-    try: t = p.run('oem', 'rom', 'list')
-    except M.Stop: raise M.Stop('this phone has no Morpheus 2.0 or newer')
+
+    try:
+        t = p.run('oem', 'rom', 'list')
+    except M.Stop as e:
+        raise M.Stop('Fastboot OEM command failed: ' + str(e))
+
     roms = [(int(a), b, c, d.strip()) for a, b, c, d in re.findall(r'(\d): (Main|ROM \d), (\w+)(?:, ([^\n]*))?', t)]
     if 'tables: ok' not in t: raise M.Stop('the partition table needs a repair: restart the phone once')
     return slot, roms
