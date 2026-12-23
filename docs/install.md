@@ -1,8 +1,8 @@
 # Install Morpheus
 [< Back to the main page](../README.md)
 
-**Infinix Note 30 (X6833B), Note 30 Pro (X678B) and TECNO POVA 5 (LH7n) only, each with its own file.** A wrong lk can brick your phone.
-The X678B file was tested by hadzz_ext (Telegram), the POVA 5 file by obsvg216.
+**Infinix Note 30 (X6833B), Note 30 Pro (X678B), TECNO POVA 5 (LH7n) and MegaPad 11 (T1101) only, each with its own file.** A wrong lk can brick your phone.
+The X678B file was tested by hadzz_ext (Telegram), the POVA 5 file by obsvg216, the MegaPad 11 file by myutaka.
 
 ## Before you start
 Stock or custom ROM does not matter: Morpheus only replaces the lk, not Android. What matters is whether
@@ -26,6 +26,7 @@ Download the file for your phone from [Releases](https://github.com/Fluffycakes2
        fastboot flash lk_a morpheus-2.1-x6833b.bin      (Note 30, X6833B)
        fastboot flash lk_a morpheus-2.1-x678b.bin       (Note 30 Pro, X678B)
        fastboot flash lk_a morpheus-2.1-lh7n.bin        (POVA 5, LH7n)
+       fastboot flash lk_a morpheus-2.1-t1101.bin       (MegaPad 11, T1101)
        fastboot reboot
 
 4. When Android starts fine, you can flash the other slot too, so Morpheus is there whichever slot is set. Multi-boot needs slot a.

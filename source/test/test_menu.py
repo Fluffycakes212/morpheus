@@ -52,6 +52,7 @@ t('erase data: Main refused', [], 'not in the list', ['5', '1', 'yes'])
 t('restart', ['reboot'], '', ['6'])
 t('wrong menu number', [], 'Type a number', ['9', 'x', '0'])
 t('X678B: named in the list, add works', ['INSTALL %s --rom 3' % Z], 'Note 30 Pro (X678B)', ['2', '3', Z], product='x678b_h894')
+t('LH7n: named in the list, add works', ['INSTALL %s --rom 3' % Z], 'POVA 5 (LH7n)', ['2', '3', Z], product='lh7n_h894')
 t('not split yet: warning about the data', [], 'THE SPLIT ERASES ALL', ['1'], roms=A[:1])
 for what, k, w in (('no phone', dict(devices=''), 'no phone found'), ('no permission', dict(devices='1  no permissions; see x\n'), 'does not allow'), ('two phones', dict(devices='1 fastboot\n2 fastboot\n'), 'more than one'),
                    ('other phone', dict(product='x6812b_h6117'), 'not supported'), ('table damaged', dict(tables='NOT ok'), 'repair')): t(what + ': stops with advice', [], w, ['5', '2', 'yes'], **k)

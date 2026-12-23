@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """morpheus-install: put a ROM zip into an extra ROM of a phone with Morpheus multi-boot (2.0 or newer).
-Phones: Infinix Note 30 (X6833B), Note 30 Pro (X678B); tablet: TECNO MegaPad 11 (T1101, experimental).
+Phones: Infinix Note 30 (X6833B), Note 30 Pro (X678B), TECNO POVA 5 (LH7n); tablet: TECNO MegaPad 11 (T1101, experimental).
 
   morpheus_install.py ROM.zip                 prepare the images and flash them into ROM 2 (asks before writing)
   morpheus_install.py ROM.zip --rom 3         ... into ROM 3
@@ -30,7 +30,7 @@ CLEAR = ['metadata', 'userdata']
 SUPER_SIZE = 10175676416                    # X6833B; read from the phone when it is connected
 SIZES = {'boot': 64 << 20, 'vendor_boot': 64 << 20, 'init_boot': 8 << 20, 'dtbo': 8 << 20, 'vbmeta': 8 << 20,
          'vbmeta_system': 8 << 20, 'vbmeta_vendor': 8 << 20}
-PHONES = {'x6833b': 'Infinix Note 30 (X6833B)', 'x678b': 'Infinix Note 30 Pro (X678B)', 't1101': 'TECNO MegaPad 11 (T1101)'}
+PHONES = {'x6833b': 'Infinix Note 30 (X6833B)', 'x678b': 'Infinix Note 30 Pro (X678B)', 'lh7n': 'TECNO POVA 5 (LH7n)', 't1101': 'TECNO MegaPad 11 (T1101)'}
 PRODUCT = 'x6833b'                          # the connected phone (Phone.check), else --phone
 
 def which(product):
@@ -378,7 +378,10 @@ class Phone:
     def __init__(s, serial=None): s.base = ['fastboot'] + (['-s', serial] if serial else [])
     def run(s, *a, show=False):
         r = subprocess.run(s.base + list(a), capture_output=not show, text=True)
-        if r.returncode: raise Stop('fastboot %s failed%s' % (' '.join(a[:2]), '' if show else ': ' + (r.stderr.strip().splitlines() or ['?'])[-1]))
+        if r.returncode:
+            l = (r.stderr or '').strip().splitlines()      # the phone's reason is in "FAILED (remote: '...')", not the last line
+            why = next((m.group(1) for m in map(re.compile(r"FAILED \(remote: '?(.*?)'?\)").search, l) if m), l[-1] if l else '?')
+            raise Stop('fastboot %s failed%s' % (' '.join(a[:2]), '' if show else ': ' + why))
         return '' if show else r.stdout + r.stderr
     def check(s, rom):
         dev = [l for l in subprocess.run(['fastboot', 'devices'], capture_output=True, text=True).stdout.splitlines() if l.strip()]
@@ -390,7 +393,7 @@ class Phone:
         if 'current-slot: a' not in s.run('getvar', 'current-slot'): raise Stop('the phone must run from slot a')
         try: l = s.run('oem', 'rom', 'list')
         except Stop: raise Stop('this Morpheus has no multi-boot (2.0 or newer is needed)')
-        roms = {int(m.group(1)): m.group(2) for m in re.finditer(r'(\d): (?:Main|ROM \d), (\w+)', l)}
+        roms = {int(m.group(1)): m.group(2) for m in re.finditer(r'(\d): .+?, (active|ready|empty|incomplete)\b', l)}
         if 'tables: ok' not in l: raise Stop('the partition table needs a repair: restart the phone once')
         if rom not in roms: raise Stop('there is no ROM %d on the phone: make it in Morpheus (Select ROM > ROM storage)' % rom)
         if rom == 1:
@@ -406,7 +409,7 @@ class Phone:
         t = os.path.join(work, 'super_head.img'); s.fetch('super', t, 12288 + 65536)
         with open(t, 'rb') as f: m = lp_read(f)
         os.remove(t); g = [x for n, x in m['groups'] if n.startswith('main')]
-        listed = re.search(r'%d: (?:Main|ROM \d), \w+, system ([\d.]+) GB' % rom, s.run('oem', 'rom', 'list'))
+        listed = re.search(r'%d: .+?, (?:active|ready|empty|incomplete), system ([\d.]+) GB' % rom, s.run('oem', 'rom', 'list'))
         if not listed or abs(float(listed.group(1)) - m['size'] / 1e9) > 0.051:
             raise Stop('the super size of the phone (%.2f GB) does not match ROM %d (%s)' % (m['size'] / 1e9, rom, listed.group(1) + ' GB' if listed else 'no size listed'))
         SUPER_SIZE = m['size']; GROUP_MAX = g[0] if g and g[0] else SUPER_SIZE - (2 << 20)
@@ -479,7 +482,7 @@ def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument('zip'); a.add_argument('--rom', type=int, default=2, choices=range(1, 8), help='1 = Main (update only), 2..7 = extra ROMs; default 2'); a.add_argument('--prepare-only', action='store_true')
     a.add_argument('--keep-data', action='store_true'); a.add_argument('--no-firmware-check', action='store_true'); a.add_argument('--yes', action='store_true', help="don't ask")
-    a.add_argument('--phone', choices=sorted(PHONES), default='x6833b', help='with --prepare-only and no phone connected: which phone (only x6833b; the X678B and T1101 need the device connected)')
+    a.add_argument('--phone', choices=sorted(PHONES), default='x6833b', help='with --prepare-only and no phone connected: which phone (only x6833b; the others need the device connected)')
     a.add_argument('--work', help='folder for the unpacked images (default: next to the zip)'); a.add_argument('-s', '--serial'); o = a.parse_args()
     work = None
     try:

@@ -93,6 +93,14 @@ The installer takes only the ROM itself: `boot`, `init_boot`, `vendor_boot`, `dt
 been tried on one phone only; long-term use, screen locks in several ROMs and other storage sizes are not tested. How it works:
 [MULTIBOOT.md](../source/docs/MULTIBOOT.md).
 
+## Tested devices
+| Phone | ROM | Kernel | Bootloader |
+|---|---|---|---|
+| Infinix Note 30 (X6833B), MediaTek MT6789 | Project Infinity, Android 17 (CP2A.260605.016) | Trinity 5.10.269 (KagamiChihiro + KernelSU Next) | Fenrir lk, reports locked / green, Tested by tawsif4606|
+| Infinix Note 30 Pro (X678B), MediaTek MT6789 | not reported | not reported | Fenrir lk (X678B). Tested by hadzz_ext (Telegram) |
+| TECNO POVA 5 (LH7n), MediaTek MT6789 | not reported | not reported | Fenrir lk (LH7n). Tested by obsvg216 |
+| TECNO MegaPad 11 (T1101), MediaTek MT6789 | not reported | not reported | the tablet's own lk. Tested by myutaka |
+
 ## Files in this repo
 | File | What |
 |---|---|
