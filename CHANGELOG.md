@@ -9,10 +9,10 @@
 
 | Added later | What |
 |---|---|
-| 2026-12-23 | **TECNO POVA 5 (LH7n)**. Tested by obsvg216. [Details](source/docs/LH7N_PORT.md) |
-| 2026-12-23 | **TECNO MegaPad 11 (T1101)**. Tested by myutaka. [Details](source/docs/T1101_PORT.md) |
+| 2026-12-23 | **TECNO POVA 5 (LH7n)**. Tested by obsvg216 (Telegram). [Details](source/docs/LH7N_PORT.md) |
+| 2026-12-23 | **TECNO MegaPad 11 (T1101)**. Tested by myutaka (Telegram). [Details](source/docs/T1101_PORT.md) |
 | 2026-12-23 | Installer: supports the POVA 5, opens more kinds of ROM zips (sparse images), clearer errors |
-| 2026-12-16 | **Infinix Note 30 Pro (X678B)**. Tested by hadzz_ext. [Details](source/docs/X678B_PORT.md) |
+| 2026-12-16 | **Infinix Note 30 Pro (X678B)**. Tested by hadzz_ext (Telegram). [Details](source/docs/X678B_PORT.md) |
 
 ## 1.1
 - Start a recovery or another vendor_boot from the PC without flashing it

@@ -1,7 +1,7 @@
 # TECNO POVA 5 (LH7n) port
 
 Port of the X6833B release 2.1 to the LH7n (firmware V781, project `lh7n_h894`, MT6789). Base = the lk.img in Gray Raven's OxygenOS port (package `CPH2767_16.0.10.600(EX01)`, "Fenrir included";
-lk build fe25b4c1c_202504161325, the same source commit as the X6833B and X678B). Tested on a POVA 5 by obsvg216.
+lk build fe25b4c1c_202504161325, the same source commit as the X6833B and X678B). Tested on a POVA 5 by obsvg216 (Telegram).
 
 - Base: that firmware's `images/lk.img` = `base/lh7n-fenrir.bin` (sha 8a7f40c9). It already carries Fenrir's lk patches
   (the 5 lk-section sites match the X6833B Fenrir); bl2_ext/aee were not compared.

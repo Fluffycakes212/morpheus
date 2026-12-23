@@ -96,10 +96,10 @@ been tried on one phone only; long-term use, screen locks in several ROMs and ot
 ## Tested devices
 | Phone | ROM | Kernel | Bootloader |
 |---|---|---|---|
-| Infinix Note 30 (X6833B), MediaTek MT6789 | Project Infinity, Android 17 (CP2A.260605.016) | Trinity 5.10.269 (KagamiChihiro + KernelSU Next) | Fenrir lk, reports locked / green, Tested by tawsif4606|
+| Infinix Note 30 (X6833B), MediaTek MT6789 | Project Infinity, Android 17 (CP2A.260605.016) | Trinity 5.10.269 (KagamiChihiro + KernelSU Next) | Fenrir lk, reports locked / green, Tested by tawsif4606 (Telegram) |
 | Infinix Note 30 Pro (X678B), MediaTek MT6789 | not reported | not reported | Fenrir lk (X678B). Tested by hadzz_ext (Telegram) |
-| TECNO POVA 5 (LH7n), MediaTek MT6789 | not reported | not reported | Fenrir lk (LH7n). Tested by obsvg216 |
-| TECNO MegaPad 11 (T1101), MediaTek MT6789 | not reported | not reported | the tablet's own lk. Tested by myutaka |
+| TECNO POVA 5 (LH7n), MediaTek MT6789 | not reported | not reported | Fenrir lk (LH7n). Tested by obsvg216 (Telegram) |
+| TECNO MegaPad 11 (T1101), MediaTek MT6789 | not reported | not reported | the tablet's own lk. Tested by myutaka (Telegram) |
 
 ## Files in this repo
 | File | What |

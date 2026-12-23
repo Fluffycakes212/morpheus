@@ -1,7 +1,7 @@
-# Morpheus: one phone, many ROMs
-**A boot manager for Infinix and TECNO devices. Pick your ROM every time you turn on your phone.**
+<img src="images/1_boot_manager.png" align="right" width="200" alt="The Morpheus boot menu">
 
-Works on: [Note 30 · Note 30 Pro · POVA 5 · MegaPad 11](#supported-devices)
+# Project Morpheus
+**Several ROMs on one phone, SD card backups and a boot menu, for Infinix and TECNO devices.**
 
 Morpheus lets you install **several ROMs on one phone** and choose one when the phone starts. It also backs up and restores partitions
 on an SD card. It lives in the bootloader (lk), so it works before Android and before any recovery. It is not a ROM.
@@ -32,24 +32,28 @@ on an SD card. It lives in the bootloader (lk), so it works before Android and b
 | [For developers](docs/developers.md) | All commands, ignored partitions, building, porting, test setups |
 | [Changelog](CHANGELOG.md) | What changed in each version, in short |
 
-<p align="center">
-  <img src="images/1_boot_manager.png" width="250" alt="Boot manager">
-  <img src="images/2_select_rom.png" width="250" alt="Select ROM">
-  <img src="images/3_split_storage.png" width="250" alt="Split storage">
-</p>
-<p align="center">
-  <img src="images/4_backup.png" width="250" alt="Back up partitions">
-  <img src="images/5_restore.png" width="250" alt="Restore a backup">
-  <img src="images/6_fastboot.png" width="250" alt="Fastboot mode">
-</p>
+<br clear="right">
+
+<details>
+<summary><b>Screenshots</b></summary>
+
+| Boot menu | Choose a ROM | Split the storage |
+|:---:|:---:|:---:|
+| <img src="images/1_boot_manager.png" width="230" alt="Boot menu"> | <img src="images/2_select_rom.png" width="230" alt="Choose a ROM"> | <img src="images/3_split_storage.png" width="230" alt="Split the storage"> |
+
+| Back up | Restore | Fastboot |
+|:---:|:---:|:---:|
+| <img src="images/4_backup.png" width="230" alt="Back up"> | <img src="images/5_restore.png" width="230" alt="Restore"> | <img src="images/6_fastboot.png" width="230" alt="Fastboot"> |
+
+</details>
 
 ## Supported devices
 | Phone | File | Status |
 |---|---|---|
 | Infinix Note 30 (X6833B) | `morpheus-2.1-x6833b.bin` | Tested by tawsif4606 (Telegram) |
 | Infinix Note 30 Pro (X678B) | `morpheus-2.1-x678b.bin` | Tested by hadzz_ext (Telegram) |
-| TECNO POVA 5 (LH7n) | `morpheus-2.1-lh7n.bin` | Tested by obsvg216 |
-| TECNO MegaPad 11 tablet (T1101) | `morpheus-2.1-t1101.bin` | Tested by myutaka |
+| TECNO POVA 5 (LH7n) | `morpheus-2.1-lh7n.bin` | Tested by obsvg216 (Telegram) |
+| TECNO MegaPad 11 tablet (T1101) | `morpheus-2.1-t1101.bin` | Tested by myutaka (Telegram) |
 
 > [!NOTE]
 > **X678B users:** back up your current lk first and flash one slot, as on the X6833B. SD card support uses the X6833B's pin and
@@ -101,7 +105,7 @@ Hide your serial number and IMEI in screenshots.
 - **Fenrir** ([vrtcode/fenrir](https://github.com/vrtcode/fenrir)): the patched lk Morpheus is built on. See the Fenrir
   post for the base file and its sharing terms.
 - **Fenrir for the X6833B and X678B**: KazeTheLight, on Telegram (X6833B testing: yuutazen and mozzkaa).
-- **Testing**: @tawsif4606; hadzz_ext on Telegram (X678B); obsvg216 (POVA 5, LH7n); myutaka (MegaPad 11, T1101).
+- **Testing** (all on Telegram): tawsif4606 (X6833B), hadzz_ext (X678B), obsvg216 (POVA 5, LH7n), myutaka (MegaPad 11, T1101).
 - **LH7n base lk**: Gray Raven (OxygenOS port, Fenrir included).
 - **font_10x18**: from AOSP `bootable/recovery` (Apache License 2.0).
 

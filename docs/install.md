@@ -2,7 +2,7 @@
 [< Back to the main page](../README.md)
 
 **Infinix Note 30 (X6833B), Note 30 Pro (X678B), TECNO POVA 5 (LH7n) and MegaPad 11 (T1101) only, each with its own file.** A wrong lk can brick your phone.
-The X678B file was tested by hadzz_ext (Telegram), the POVA 5 file by obsvg216, the MegaPad 11 file by myutaka.
+The X678B file was tested by hadzz_ext (Telegram), the POVA 5 file by obsvg216 (Telegram), the MegaPad 11 file by myutaka (Telegram).
 
 ## Before you start
 Stock or custom ROM does not matter: Morpheus only replaces the lk, not Android. What matters is whether
