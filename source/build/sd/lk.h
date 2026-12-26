@@ -55,6 +55,32 @@ extern u32 *msdc_src_hz_tbl;    /* 0xc3cf0: pointer to the source-clock table; h
 int sd_present(void);
 void sd_hw_off(void);
 const char *sd_start(u32 *mb, char *msg);
+long sd_io(void *dev, int wr, void *buf, u64 off, u64 n);   /* card I/O with the 48 -> 26 MHz fallback (ovl/sdhw.c) */
 int detect_key(int k);                                  /* 0x1cb30: 0 VOL up, 1 VOL down, 2 POWER (nonzero = held) */
 void wdt_kick(void);                                    /* 0x39bd0 */
+#ifdef MORPHEUS_DEV
+void platform_halt(int action, int reason);             /* 0x183d4: (1,1) reboot, (2,0) power off */
+void set_color(u32 r, u32 g, u32 b);                    /* 0x3970c: native pixel -> video_fg */
+void disp_trigger(int w);                               /* 0x47cb0: the refresh mt_disp_update ends with, without its log line and cache clean */
+extern volatile u8 disp_flags;                          /* 0x1c1fa0 bit 0: the display has a framebuffer */
+int pmic_key(int k);                                    /* 0x2a20c: 0 = POWER; 1 = held. Logs nothing */
+extern const u32 key_codes[];                           /* 0xc1abc: keypad code of detect_key's VOL up, VOL down */
+int kcmd_add(const char *s);                            /* 0xfe18: " s" at the end of the kernel command line; panics when full */
+extern volatile u64 kcmd_buf[3];                        /* 0x115b90: its buffer: start, next free byte, end */
+extern u8 *volatile mb_tab;                             /* 0x11dbb0: lk's memory table (settings.c mem_gb) */
+extern volatile u32 video_fg;                           /* 0x1bfddc */
+void flash_cmd(const char *arg, void *data, unsigned sz);       /* 0x75e4: lk's "flash:" handler */
+int wdt_exp(u32 *type);                                 /* 0x12c98: 1 = valid; the exception the last reset came from */
+int boot_mode(void);                                    /* 0xa4d8: 2 = recovery */
+int event_wait_timeout(void *ev, u32 ms);                /* 0xe418: 0 ok, -13 timed out */
+void active_cmd(const char *arg, void *data, unsigned sz);      /* 0x5ebc: lk's "set_active:" handler */
+void erase_cmd(const char *arg, void *data, unsigned sz);       /* 0x7740: lk's "erase:" handler */
+void fetch_cmd(const char *arg, void *data, unsigned sz);       /* add_fastboot_fetch.py fbf_cmd */
+int usb_write(const void *buf, u32 n);                  /* 0x971c: bytes sent, -1 = failed */
+#define OVL_RAM (OVL_VA + 0x100000)                     /* storage code's RAM page (one page, RW, mapped by dev.c) */
+#define RAM_MAGIC 0x4d4152504f4d524dUL                 /* "MROMPRAM" */
+#elif defined(MORPHEUS_QKEY)
+int pmic_key(int k);                                    /* 0x2a20c: 0 = POWER; 1 = held. Logs nothing */
+extern const u32 key_codes[];                           /* 0xc1abc: keypad code of detect_key's VOL up, VOL down */
+#endif
 #endif

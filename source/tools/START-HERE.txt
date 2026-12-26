@@ -6,7 +6,7 @@ with Morpheus 2.0 or newer. Experimental.
 BEFORE YOU START
   1. Back up your files to a PC.
   2. Split the storage on the phone (once):
-     Select ROM > ROM storage > Split storage
+     ROMs > Add a ROM   (Morpheus 2.1: Select ROM > ROM storage > Split storage)
      !! THIS ERASES ALL APPS, PHOTOS AND FILES ON MAIN !!
   3. Download a ROM for your phone (X6833B, X678B, LH7n or T1101). Don't extract the ROM zip.
   4. Have up to 21 GB free on the disk with the ROM zip.
@@ -19,10 +19,11 @@ HOW TO USE
      Linux:   open a terminal in the folder and run ./morpheus.sh
   4. The first start tests the PC and downloads what is missing
      into the folder _tools (internet needed).
+     Another language: choose 8 (Language).
   5. Choose 2 (Add a ROM), pick an EMPTY ROM and drag the ROM zip
      into the window. Type yes when asked.
   6. Wait for "Done". Choose 6 to restart the phone.
-  7. On the phone: Select ROM > your new ROM.
+  7. On the phone: ROMs > your new ROM > Start   (2.1: Select ROM)
 
 A ROM marked "ready" already has a ROM: adding there ERASES it.
 

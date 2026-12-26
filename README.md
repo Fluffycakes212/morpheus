@@ -1,4 +1,7 @@
-# Project Morpheus
+<h1 align="center">
+  <img src="images/header.gif" width="100%" alt="Morpheus: several ROMs on one phone. Boot menu, SD backup, fastboot">
+</h1>
+
 **Several ROMs on one phone, SD card backups and a boot menu, for Infinix and TECNO devices.**
 
 Morpheus lets you install **several ROMs on one phone** and choose one when the phone starts. It also backs up and restores partitions
@@ -26,28 +29,19 @@ on an SD card. It lives in the bootloader (lk), so it works before Android and b
 
 | More | |
 |---|---|
+| [The menu](docs/menu.md) | Every page of 2.2, the fastboot screen, touch |
+| [Screenshots](docs/screenshots.md) | What 2.2 looks like |
 | [Questions](docs/questions.md) | Why a PC? Does it wear out the storage? Is it a recovery? |
 | [For developers](docs/developers.md) | All commands, ignored partitions, building, porting, test setups |
 | [Changelog](CHANGELOG.md) | What changed in each version, in short |
 
-<p align="center">
-  <img src="images/1_boot_manager.png" width="250" alt="Boot manager">
-  <img src="images/2_select_rom.png" width="250" alt="Select ROM">
-  <img src="images/3_split_storage.png" width="250" alt="Split storage">
-</p>
-<p align="center">
-  <img src="images/4_backup.png" width="250" alt="Back up partitions">
-  <img src="images/5_restore.png" width="250" alt="Restore a backup">
-  <img src="images/6_fastboot.png" width="250" alt="Fastboot mode">
-</p>
-
 ## Supported devices
-| Phone | File | Status |
-|---|---|---|
-| Infinix Note 30 (X6833B) | `morpheus-2.1-x6833b.bin` | Tested by tawsif4606 (Telegram) |
-| Infinix Note 30 Pro (X678B) | `morpheus-2.1-x678b.bin` | Tested by hadzz_ext (Telegram) |
-| TECNO POVA 5 (LH7n) | `morpheus-2.1-lh7n.bin` | Tested by obsvg216 (Telegram) |
-| TECNO MegaPad 11 tablet (T1101) | `morpheus-2.1-t1101.bin` | Tested by myutaka (Telegram) |
+| Phone | File | Download | Status |
+|---|---|---|---|
+| Infinix Note 30 (X6833B) | `morpheus-2.2-x6833b.bin` | [Newest](https://github.com/Fluffycakes212/morpheus/releases/latest) | **New: 2.2.** Tested by the developer; 2.1 was tested by tawsif4606 (Telegram) |
+| Infinix Note 30 Pro (X678B) | `morpheus-2.1-x678b.bin` | [2.1](https://github.com/Fluffycakes212/morpheus/releases/tag/morpheus-2.1) | Tested by hadzz_ext (Telegram) |
+| TECNO POVA 5 (LH7n) | `morpheus-2.1-lh7n.bin` | [2.1](https://github.com/Fluffycakes212/morpheus/releases/tag/morpheus-2.1) | Tested by obsvg216 (Telegram) |
+| TECNO MegaPad 11 tablet (T1101) | `morpheus-2.1-t1101.bin` | [2.1](https://github.com/Fluffycakes212/morpheus/releases/tag/morpheus-2.1) | Tested by myutaka (Telegram) |
 
 > [!NOTE]
 > **X678B users:** back up your current lk first and flash one slot, as on the X6833B. SD card support uses the X6833B's pin and
@@ -69,20 +63,19 @@ Each file only works on its own device. The phone files need the phone to alread
 - don't flash a ROM zip from recovery if it contains an lk (`fenrir.bin`, `lk.img`): it replaces Morpheus;
 - don't use a ROM's built-in updater (it writes the other slot; multi-boot works from slot a only), see [Update a ROM](docs/update-a-rom.md);
 - don't flash a stock package with a PC flash tool (it contains its own partition table);
-- don't use Factory reset in a ROM's Settings: the ROMs share one security chip area. Use `fastboot oem rom wipe <n> yes`.
+- don't use Factory reset in a ROM's Settings: the ROMs share one security chip area. Use ROMs > the ROM > More > Wipe (2.2), or `fastboot oem rom wipe <n> yes`.
 
 ## Download
-From [Releases](https://github.com/Fluffycakes212/morpheus/releases/latest):
+**Infinix Note 30 (X6833B):** [Morpheus 2.2](https://github.com/Fluffycakes212/morpheus/releases/latest)
 
 | File | What |
 |---|---|
-| `morpheus-2.1-x6833b.bin` | Current version, Infinix Note 30 (X6833B) |
-| `morpheus-2.1-x678b.bin` | Current version, Infinix Note 30 Pro (X678B) |
-| `morpheus-2.1-lh7n.bin` | Current version, TECNO POVA 5 (LH7n) |
-| `morpheus-2.1-t1101.bin` | Current version, TECNO MegaPad 11 (T1101) |
-| `morpheus-installer.zip` | PC menu that installs a ROM zip into an extra ROM or updates Main: `morpheus.sh` (Linux), `Morpheus.bat` (Windows, not tested yet). All devices above |
+| `morpheus-2.2-x6833b.bin` | Current version, Infinix Note 30 (X6833B). [What is new, known problems](CHANGELOG.md#22-infinix-note-30-x6833b) |
+| `morpheus-installer.zip` | PC menu that installs a ROM zip into an extra ROM or updates Main: `morpheus.sh` (Linux), `Morpheus.bat` (Windows, not tested yet). English, Filipino, Indonesian, Russian and Turkish. All devices above |
 | `morpheus-commands.txt` | All commands on one page |
-| `morpheus-2.1-source.zip` | Source code and build script |
+| `morpheus-2.2-source.zip` | Source code and build script |
+
+**Note 30 Pro, POVA 5, MegaPad 11, or the old version for the Note 30:** [Morpheus 2.1](https://github.com/Fluffycakes212/morpheus/releases/tag/morpheus-2.1). These devices stay on 2.1 for now. [All versions](https://github.com/Fluffycakes212/morpheus/releases)
 
 Check the image against `SHA256SUMS` before flashing. Version names: 1.0 = v19, 1.1 = v20, 2.0 = v21 (not released).
 

@@ -1,4 +1,4 @@
-# Preview of the planned storage split screens (multi-boot), 2026-12-12. Not built yet: for the user's OK first.
+# Preview of the planned storage split screens (multi-boot), 2026-12-12.
 # Usage: .venv/bin/python -I design/multiboot_split_preview.py   -> design/split_*.png + split_overview.png
 import os, sys
 from PIL import Image

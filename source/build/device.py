@@ -6,6 +6,7 @@ NAME = os.environ.get('MORPHEUS_DEVICE', 'x6833b')
 DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'devices', NAME)
 _spec = importlib.util.spec_from_file_location('morpheus_device_' + NAME, os.path.join(DIR, 'device.py'))
 _m = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(_m)
+if getattr(_m, 'DRAFT', None): raise SystemExit('%s/device.py is a draft (%s): check it first, then take the DRAFT line out (docs/PORTING.md)' % (NAME, _m.DRAFT))
 globals().update({k: v for k, v in vars(_m).items() if not k.startswith('_')})
 
 def pg(a): return a & ~0xfff

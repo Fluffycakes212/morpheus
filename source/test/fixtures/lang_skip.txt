@@ -1,0 +1,183 @@
+# Texts that stay English (regex, whole text): test/test_lang.py
+# names, partition names, file names, magic numbers
+misc|MORPH[A-Z ]*|morph[a-z]*|ANDROID!|VNDRBOOT|AVB0|PK|gDla|EFI PART|BOOT +|Morpheus |-dev|LH7N|IMG|ZIP|SD|FAT32|sdmmc1|bootdevice
+(init_|vendor_)?boot(_[ab])?|dtbo(_[ab])?|vbmeta(_system|_vendor)?(_[ab])?|super|metadata|userdata|nv(ram|data|cfg)|protect[12]|lk_[ab]|logo_(a|b|%s)|(system|vendor)_
+.*\.(img|zip|BIN|TXT).*|MB%02u_.*|GPT%02u .*|SWITCH .*|TABLE .*|BACKUP(%02u|01)? *(TXT)?|PIECESZ:|0123456789abcdef
+# numbers and units
+(%u|%u\.%u) (KB|MB|GB)|%s, %s GB|%s / %s  \.  %u MB/s|ROM %u|Main|AM|PM|UTC%c%d(:%02d)?|[Aa]a|1234567890.*|  \.  Morpheus |FlashID=
+# their own tables (cfg.c: days, months), cities, languages in their own language
+.*, (Vancouver|Phoenix|Chicago|Lima|Caracas|Buenos Aires|Cape Verde|Accra|Berlin|Johannesburg|Istanbul|Baku|Tashkent|Colombo|Almaty|Hanoi|Makassar|Jayapura|Port Moresby|Honiara|Suva|Nuku'alofa)
+Baker Island|Pago Pago|Honolulu|Marquesas|Anchorage|St\. John's|South Georgia|Tehran|Kabul|Kathmandu|Yangon|Eucla|Darwin|Lord Howe Island|Chatham Islands|Kiritimati
+English|Filipino|Bahasa Indonesia|Menus and help in English|Mga menu at tulong sa Filipino|Menu dan bantuan dalam Bahasa Indonesia
+# kernel options, assembler, lk log
+ignore_loglevel.*|%smodule_blacklist=%s|mov .*|no RAM page|[ab] from now on
+# fastboot: commands, replies, Tools > Fastboot variables (as on the PC), BACKUP.TXT
+continue|reboot|recovery|protect|oem .*|download:|flash:|chr|slot|allow-lk|in|out|BAD|ok|state [12]|CHR_CON0.*|suffix .*|Waiting|Android
+(version|serialno|secure|current-slot|slot-[a-z-]*|partition-size).*|no|yes|MORPHEUS-BACKUP.*|rom( %u\n)?|serial|end\n?
+# gpt/rom: oem rom replies, texts only on the asm menu of 2.1
+start %s|ready|active|has content|   %s: MISSING|tables \+ slot.*|battery: .*|below 30%, charge first|SD card: %s|split: .*|NOT (ok|possible now)|possible \(.*|(list|info|check|select|wipe|erase|savetable|help|init)( .*)?| yes|saved as .*|usage: .*|erases this .*|%u: %s, .*|empty space: .*|unknown: .*
+exFAT
+EXFAT   
+# guard.c: symbols of the kernel, partition names, reasons (technical, English), log
+_e?text|submit_bio_noacct|bio_endio|blkdev_write_iter|blk_execute_rq|(__printk_rate|print).*|Linux version .*|android12|MORPHGRD|lk|tee|gz|scp|sspm|mcupm|spmfw|pi_img|dpm|md1img(_a, _b)?|seccfg(, otp, efuse)?|otp|efuse|sec1|logo|connsys(_bt|_wifi|_gnss|, logo)|tee, gz, scp, sspm|NOT ACTIVE: |on
+no symbol list|symbol (markers|names)|not an arm64 kernel|kernel (size|version not known|structures look different)|a kernel function looks different|no room in the kernel|partition table not readable|too many places|\[Morpheus\] protection.*
+androidboot\.morpheus\..*|crash|once|off|preloader_only|no_memory
+# klog.c: kernel symbols, the saved files (English), lk log, kernel option
+vmstat_shepherd\$(\.cfi_jt)?|kernel_(restart|power_off|halt)|queue_work_on|vzalloc|kmsg_dump_(rewind|get_line)|name_to_dev_t|blkdev_(get_by_dev|put)|__getblk_gfp|mark_buffer_dirty|__brelse|sync_blockdev|msleep|ktime_get_boot_fast_ns|system_unbound_wq|system_highpri_wq|(crash_)?smp_send_stop|__udelay|queue_delayed_work_on|__msecs_to_jiffies|delayed_work_timer_fn(\.cfi_jt)?|,crash|_edata|__bss_start|expdb|LOGS( *)
+start %u|did not end normally .*|, some saves failed|\n\[\.\.\. older lines were dropped \.\.\.\]\n|\n\n---- preloader .*| TXT|%s%06u TXT|error|symbol list|no room for the state
+Linux \(version not found\)|Linux |Linux 5\.10\.|MORPHKRS
+ufs_bsg_request\$
+menu|fastboot
+# upd.c: zip contents, payload / metadata keys, partition and group names
+\.(zst|bin|IMG|new\.dat)|payload\.bin|CrAU|pre-device=|post-build=|post-security-patch-level=|updater-script|ro\.(product\.device|build\.product)
+system(_ext|_a)?|product|vendor(_dlkm)?|odm(_dlkm)?|main|default|UPDATES +|LK[AB]_OLD IMG|, Android |Morpheus %s|lk, preloader|super: %s|Morpheus %s: %s into ROM %u
+# partition lists, file contents written to the card (stay English)
+lk_a, lk_b|boot, init_boot, dtbo|userdata, metadata|nvram, nvdata, persist|MORPHLG1|MORPHKS1|Morpheus (kernel log|crash report).*|MORPHEUS/LOGS/%s
+# card2.c / backup.c: file names on the card, BACKUP.TXT words
+CARDTESTTXT|SPEEDTSTTMP|SPEEDTEST\.TMP| used %llu|used
+# oem morpheus gpt (gpt.c gpt_info): fastboot replies with table numbers
+gpt|%s @%llu: no header|%s @%llu %s alt %llu n %u| use %llu\.\.%llu ent @%llu|disk %llu blocks of %u|backup|copies %s|same|DIFFERENT|%s %llu\.\.%llu( PAST \+%llu)?|check: %s
+# oem rom repair (rom.c fb_repair, gpt.c gpt_fix_end): fastboot replies
+repair \[yes\] .*|repair|repair yes|nothing moves, data stays; nothing written yet|old table saved as MORPHEUS/%s|no SD card: old table not saved \(numbers above\)|flashinfo
+can't read the partition table|table copies damaged or different: restart first|the table does not fit this disk: not repaired|the table end is fine: nothing to repair
+%s ends past the table: not the known case|more than one partition|after the repair: %s|flashinfo end %llu -> %llu \(-%llu\)|(write|read back) failed: restart, then oem morpheus gpt|flashinfo now ends at %llu
+# oem rom heal: fastboot replies, lk log
+heal( keep| undo)?|heal \[keep\|undo\] .*|the kept table is back, restarting|no other table is kept|the present table can't be kept: not changed|read back failed|boot|vendor_boot|super|userdata|gDla|ANDROID!|VNDRBOOT|no good table recorded yet|table: (as recorded|names changed since the record|%u partitions moved, not by Morpheus)|records: lk_a %s, lk_b %s|can't write the record
+\[Morpheus\] table: the last repair did not hold.*
+\[Morpheus\] table: (put back|asking).*
+MORPHEUS|DEV
+# start screen: its name stays
+Morpheus| Inside|logo%s
+Kernel panic
+(?:ALL|ERR|WARN|PANIC) %u
+MORPH(?:TRY|FST|TBL)
+TABLE   BIN
+Preloader|Morpheus|Anchorage|Darwin|Kiritimati|Filipino
+
+# searched for in the kernel and bootloader logs (logview.c, blog.c), partition names
+WARNING:\ CPU:
+BUG:\ 
+kernel\ BUG\ at
+Unable\ to\ handle
+Internal\ error
+Unhandled\ fault
+Unexpected\ kernel
+watchdog:\ BUG
+Insufficient\ stack
+SError\ Interrupt
+Bad\ mode\ in
+Watchdog\ detected\ hard
+rcu:\ INFO:
+stall
+INFO:\ task\ 
+blocked\ for\ more\ than
+CPU:\ 
+Hardware\ name
+pstate:
+pc\ :\ 
+lr\ :\ 
+sp\ :\ 
+Call\ trace:
+Modules\ linked\ in
+Code:\ 
+Mem\ abort\ info
+Data\ abort\ info
+user\ pgtable
+swapper\ pgtable
+Workqueue:\ 
+\-\-\-\[\ end
+SMP:\ 
+Kernel\ Offset
+PHYS_OFFSET
+CPU\ features
+Memory\ Limit
+Rebooting\ in
+Dumping\ ftrace
+Morpheus:\ last\ save
+Process\ 
+Stack:\ 
+Task\ dump
+task:
+rcu:\ 
+Sending\ NMI
+Hello
+pgd=
+\-\-\-\-\-\-\-\-\-\-\-\-\[\ cut\ here
+panic_on_warn
+WARNING:
+sysrq\ triggered\ crash
+Attempted\ to\ kill\ init
+Unable\ to\ mount\ root
+Out\ of\ memory
+NULL\ pointer
+stack\ overflow
+stack\-protector
+soft\ lockup
+hard\ LOCKUP
+detected\ stalls
+self\-detected\ stall
+SError
+scheduling\ while\ atomic
+sleeping\ function\ called
+WnR\ =\ 1
+Comm:\ 
+dump_
+show_stack
+\ panic\+
+__warn
+report_bug
+die\+
+Kernel\ panic\ \-\ not\ syncing:\ 
+\ at\ 
+PL_LOG_STORE:
+\[SYST\]\ CNTCV
+Pll\ init\ start
+\[Morpheus\]
+fail
+panic
+assert
+invalid
+data\ fault
+vendor_boot_%c
+boot_%c
+\[GPT_PL\]
+Total\ DRAM\ =\ 0x
+ufs\ init\ OK
+find\ valid\ GPT
+vendor_boot\ exists
+:\ boot\ image\ header\ loaded
+decompress_kernel\ takes\ 
+lk\ finished\ \-\->\ jump
+vendor_boot\ image\ header\ invalid
+invalid\ boot\ image
+decompress\ kernel\ image\ fail
+name\ =\ lk_b
+name\ =\ gz_b
+\[Morpheus\]\ menu:\ boot\ choice\ 0x100
+boot%s
+PL_LOG_STORE:set ram_header
+200\ bad\ reports
+no\ answer
+3\ restarts\ did\ not\ help
+started,\ but\ no\ answer
+keys\ used
+by\ hand
+Trigger exception flow
+Current RTC time:\[
+\]watch dog timeout
+PMIC full rst: true
+next screen
+failed at the start
+low: better charge first
+
+# fastboot, second part: session log notes (saved as a text file, English), command names, file names, the parts of a PNG file
+cable connected, charging
+cable removed
+no answer in 60 seconds
+the partition table has a problem: oem rom list
+ \. Morpheus 
+multi-boot: slot a only
+  checked
+fetch:|getvar|hash|get|ultraflash:|oem ultraflash:
+OK  |INFO|OLD *|SHOTS *
+.*PNG.*IHDR.*|IDATx.*|.*IEND.*

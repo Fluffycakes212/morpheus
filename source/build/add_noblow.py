@@ -5,10 +5,11 @@
 # it blows eFuse word 8 bit 0x100 (Disable_BROM_CMD, one-time, irreversible) via 0x3b430 -> 0x3b044.
 # The routine only reads and logs (no globals); the next call 0x31280 still reads the fuse for
 # androidboot.blow_disbrom. Patch: `bl 0x311a8` -> `nop`. 4 bytes, no cave space.
+# Afterwards fusecheck.py looks for every other way to burn a fuse; the build stops when it finds one that the device file does not name.
 # Usage: add_noblow.py <v15 or v15-font8> <out>
 import sys, os, hashlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import device as D
+import device as D, fusecheck
 SRC, DST = sys.argv[1], sys.argv[2]
 OK_SRC = D.IN_NOBLOW
 LK_OFF, LK_SIZE = D.LK_OFF, D.LK_SIZE
@@ -31,6 +32,8 @@ for a, old, new in EXTRA:
 pos = D.fix_cert2(src, img)
 diff = [i for i in range(len(src)) if src[i] != img[i]]
 assert all(lk(SITE) <= i < lk(SITE)+4 or pos <= i < pos+32 or any(lk(a) <= i < lk(a)+4 for a, _, _ in EXTRA) for i in diff)
+bad = fusecheck.check(img, D)               # is another way to a burner left? A blown fuse can never be undone
+if bad: sys.exit('STOP, nothing written. Not blocked and not marked as checked (docs/PORTING.md "eFuses"):\n  ' + '\n  '.join(bad))
 open(DST, 'wb').write(img)
 print("noblow: %s + nop at %#x (%d bytes changed incl. cert2)" % (OK_SRC[h[:8]], SITE, len(diff)))
 print("sha256", hashlib.sha256(img).hexdigest())

@@ -5,7 +5,7 @@ The technical details: how it works, all commands, building and porting.
 
 ## Features
 - **Multi-boot (experimental):** up to 7 ROMs, chosen in the boot menu.
-- Boot manager on every start: Normal boot, Select ROM, Recovery, Fastboot, Reboot, Power off, 10 s auto boot.
+- 2.2: start screen (5 s), then a boot menu with ROMs, Recovery, Fastboot, Tools and Power. 2.1: boot manager on every start, 10 s auto boot.
 - External storage: SD card name, size, free space and % available (USB drives are not supported).
 - Back up partitions to a FAT32 microSD card (boot, init_boot, vendor_boot, dtbo, vbmeta, logo, super, metadata,
   radio/IMEI). Several backups on one card (MORPHEUS/BACKUP01, 02, ...). Every file is read back and checked with SHA-256.
@@ -36,6 +36,16 @@ Added or fixed by Morpheus (the normal ones such as `flash`, `getvar`, `reboot` 
 | `fastboot oem rom wipe <n> yes` | **Erases** the data of ROM n (2..7, not the active one) |
 | `fastboot oem rom erase <n> yes` | **Empties** ROM n, keeps its space |
 | `fastboot oem rom help` | All ROM commands |
+| `fastboot oem rom heal` / `heal keep` / `heal undo` | 2.2: is the partition table still the recorded one / accept it / put the kept one back |
+| `fastboot oem rom repair [yes]` | 2.2: repairs a table whose last partition ends too late (without `yes`: only says what it would do) |
+| `fastboot oem morpheus gpt` | 2.2: both table headers and the check result (read only) |
+| `fastboot oem morpheus protect [none\|minimal\|standard\|strong\|once\|list]` | 2.2: write protection level |
+| `fastboot oem morpheus allow-lk` | 2.2: allows flashing an lk that is not Morpheus or Fenrir, once |
+| `fastboot oem morpheus settings\|name\|opt\|tz\|clock\|time\|lang` | 2.2: settings from the PC |
+| `fastboot flash <partition> <file>` | 2.2: reads back and compares after writing. Asks on the phone when the file is of another kind (a dtbo into boot, for example) |
+| `fastboot erase <partition>` | 2.2: asks on the phone first. No answer in 60 seconds = not erased |
+| `fastboot oem morpheus hash <partition> [rom]` | 2.2: SHA-256 of a partition (known problem: use the second line, the first one is too long) |
+| `fastboot oem morpheus get log\|kernel\|screenshot` | 2.2: bootloader log, kernel log or a picture of the screen, use `source/tools/morpheus_get.py` |
 
 Additional commands (SD card backup, restore and delete: `fastboot oem sd ...`) are listed in
 [source/docs/DESIGN.md](../source/docs/DESIGN.md) (section "External storage"),
@@ -47,7 +57,7 @@ machine: only the running ROM's partitions carry the normal names (`boot_a`, `su
 
 - **How many:** your main ROM + up to 6 more. Main keeps at least 50 GB, every extra ROM needs about 30.4 GB (10.4 GB system +
   20 GB data), so on a 256 GB phone 1 or 2 extra ROMs are comfortable.
-- **Split** (once, on the phone): Select ROM > ROM storage > Split storage. Needs a FAT32 microSD card (the old partition table
+- **Split** (once, on the phone): ROMs > Add a ROM (2.1: Select ROM > ROM storage > Split storage). Needs a FAT32 microSD card (the old partition table
   is saved on it), battery above 30 % and slot a.
 - **Install a ROM** from the PC, with the phone in fastboot. The easy way is the menu in `morpheus-installer.zip`: `morpheus.sh` on Linux,
   `Morpheus.bat` on Windows. It sets up the PC by itself. Or with a command (ROM 2 not active):
@@ -59,7 +69,7 @@ machine: only the running ROM's partitions carry the normal names (`boot_a`, `su
   ROM without erasing its data, `--prepare-only` checks a zip without a phone. Needs `fastboot`, `pyusb` and, for .zst files, `zstd`.
   Also a separate download (`morpheus-installer.zip`); Linux and Windows steps: [INSTALLER.md](../source/tools/INSTALLER.md).
   Windows is not tested yet.
-- **Switch:** Select ROM > choose one > Switch. The phone restarts into it.
+- **Switch:** ROMs > the ROM > Start (2.1: Select ROM > choose one > Switch). The phone restarts into it.
 - A power cut during a partition table change is repaired at the next start (there are two copies of the table).
 
 ### What is ignored in a ROM zip
@@ -109,7 +119,7 @@ been tried on one phone only; long-term use, screen locks in several ROMs and ot
 | `LICENSE` | AGPL-3.0 |
 | `images/` | The screens (1080x2460) |
 | `CHANGELOG.md` | Versions |
-| `SHA256SUMS` | Checksum of the 2.1 lk image |
+| `SHA256SUMS` | Checksums of the current images |
 
 ## Build
 Morpheus is a patch set on top of the Fenrir lk, which is not included here.
@@ -119,7 +129,7 @@ Get Fenrir from its own channel, then:
     MORPHEUS_DEVICE=x678b source/build.sh <X678B fenrir lk image>   (X678B)
     MORPHEUS_DEVICE=lh7n source/build.sh <LH7n fenrir lk image>     (POVA 5, LH7n)
 
-The output matches the checksums in `SHA256SUMS`. Add `--test` to also run the unit tests and the screen emulator.
+The X6833B builds 2.2, the others 2.1 (`MORPHEUS_REL=2.1` builds the old one for the X6833B too). The output matches the checksums in `SHA256SUMS`. Add `--test` to also run the unit tests and the screen emulator.
 
 ## Porting to another phone
 All phone-specific addresses are in one folder per phone, `source/build/devices/<phone>/` (`x6833b`, `x678b`, `lh7n`).

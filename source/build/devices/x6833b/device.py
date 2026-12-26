@@ -23,11 +23,11 @@ IN_V6 = BASE_SHA                                                         # build
 IN_V8 = "51821894"                                                       # add_fastboot_boot.py (v6)
 IN_V11 = "7882a296"                                                      # add_fastboot_fetch.py (v8)
 IN_MORPHEUS = "4be5d2b4"                                                 # build_morpheus.py (v11)
-IN_NOBLOW = {"1fc20679": "v15", "a82c2c4a": "v15-font8", "77602eb6": "v15s-font8", "067f1a76": "v15m-font8", "ab73dea5": "rel15"}
-IN_FREESPACE = {"edb7cdd7": "v16-font8", "55040578": "v16s-font8", "d2aa1e21": "v16m-font8", "badb71f6": "rel16"}
+IN_NOBLOW = {"1fc20679": "v15", "a82c2c4a": "v15-font8", "77602eb6": "v15s-font8", "067f1a76": "v15m-font8", "ab73dea5": "rel15", "486739fa": "rel22-15", "db920324": "dev15", "7d38cedf": "pub15"}
+IN_FREESPACE = {"edb7cdd7": "v16-font8", "55040578": "v16s-font8", "d2aa1e21": "v16m-font8", "badb71f6": "rel16", "1dae0bc8": "rel22-16", "f8184cbc": "dev16", "fb73591f": "pub16"}
 IN_SDCARD = {"ce2395e9": "v17-font8"}
-IN_SDCARD_STORAGE = {"a1254b37": "v17s-font8", "ae9414c5": "v17m-font8", "96190a51": "rel17"}
-IN_VENDORBOOT = {"c473eb43": "v19-font8", "7de9516d": "v21sd-font8", "91b3d29d": "relsd"}                                # add_vendorboot.py
+IN_SDCARD_STORAGE = {"a1254b37": "v17s-font8", "ae9414c5": "v17m-font8", "96190a51": "rel17", "537990a8": "rel22-17", "4652fdbe": "dev17", "88488db6": "pub17"}
+IN_VENDORBOOT = {"c473eb43": "v19-font8", "7de9516d": "v21sd-font8", "91b3d29d": "relsd", "a7898b51": "rel22-sd", "7127e4d2": "relsd-touch1", "2bb9e83a": "devsd", "4683340b": "pubsd"}                                # add_vendorboot.py
 
 # ---------------- lk functions ----------------
 DETECT_KEY = 0x1cb30        # detect_key(k): 0 VOL up, 1 VOL down, 2 POWER; nonzero = held
@@ -40,7 +40,9 @@ V_ROWS = 0x397e4            # v6 only: text rows
 V_CURSOR = 0x39690          # v6 only: set cursor
 V_PRINTF = 0x395cc          # v6 only: video_printf
 SETCOLOR = 0x3970c          # video_set_color(r, g, b) -> native pixel in VIDEO_FG
-DISP_UPDATE = 0x46fbc       # mt_disp_update(x, y, w, h)
+DISP_UPDATE = 0x46fbc       # mt_disp_update(x, y, w, h): logs "fb dump", cleans the cache of the whole screen, then DISP_TRIGGER(1)
+DISP_TRIGGER = 0x47cb0      # the display refresh mt_disp_update ends with (w0 = 1)
+DISP_FLAGS = 0x1c1fa0       # byte, bit 0: the display has a framebuffer (else mt_disp_update only logs)
 HALT = 0x183d4              # platform_halt(action, reason): (1,1) reboot, (2,0) power off
 BOOT_REASON = 0x3470        # preloader boot reason
 CHG_CHECK = 0x17728         # nonzero -> charger-boot rule applies
@@ -125,6 +127,8 @@ HOOK_FB_LOGO = 0x57cc       # `bl FB_LOGO`
 HOOK_FB_START = 0x5c34      # `bl FB_START`
 H_CMD, H_OKAY, H_FAIL, H_UNK = 0x549c, 0x504c, 0x5020, 0x53fc   # command call / okay / fail / unknown printf
 NOBLOW_SITE, EFUSE_BLOW = 0xd0b8, 0x311a8   # `bl EFUSE_BLOW` (Transsion eFuse burn) -> nop
+# burner calls that stay (fusecheck.py stops the build at any other one): the firmware's own rollback counters, not touched by Morpheus
+FUSE_CHECKED = {("lk", 0x72d4c): "rollback counter (set_avb_otp_ver)", ("bl2_ext", 0x5e73c): "rollback counter (sec_otp_ver_update)"}
 SD_CMD2_SITE, SD_CMD3 = 0x26ae0, 0x26b5c    # lk SD stage 2: second CMD2 -> b CMD3
 SD_CMD2_ORIG = 0xb9404be8                   # `ldr w8, [sp, #0x48]` expected at SD_CMD2_SITE
 SD_FLASHID_SITE = 0x26a24                   # `cbz w10, SD_CMD2_SITE` -> b (skip the FlashID cmdline)
@@ -165,6 +169,14 @@ VB_NAMES = (0xc0c60, 0xc0e00)   # command names (32 B) + messages
 OVL_OFF, OVL_VA, OVL_MAX = 0x300000, 0xffff00004e000000, 0x40000   # storage code: lk partition offset, VA, max size
 IO_PAGES = [0x10000000, 0x10001000, 0x10005000, 0x11240000, 0x11d40000, 0x11ea0000, 0x11ef0000]  # emulator: SD regs
 SD_CARD_DETECT = (0x10005200, 7)           # GPIO data-in register, bit (also in board.h)
+SD_ON = "checked on the phone: Android's live registers, backups and a restore"
+
+UDC_QUEUE, H_RX = 0x4aabc, 0x96dc            # developer build: USB receive loop `bl udc_request_queue` (progress)
+FB_FLASH_CMD, H_FLASH_REG = 0x75e4, 0x7480   # "flash:" handler; its registration `adrp x1` at +0, `add x1, x1, #0x5e4` at +8
+KERN_NEXT, H_KERN = 0x66094, 0xc52c          # developer build: first call after the kernel is unpacked (0xc504) -> hk_kern; KERN_NEXT = what was called there
+FB_ERASE_CMD, H_ERASE_REG = 0x7740, 0x749c   # "erase:" handler; its registration, same two instructions
+EVENT_WAIT, H_UWAIT, H_UONLINE = 0xe418, 0x96ec, 0x99c8   # event_wait_timeout; USB receive loop `bl`, wait for the cable `b`
+FB_ACTIVE_CMD, H_ACTIVE_REG = 0x5ebc, 0x58a8   # "set_active:" handler; its registration, same two instructions
 
 # lk symbols the C code links against (build/sd/lk.h)
 LK_SYMS = dict(memset=MEMSET, memcpy=MEMCPY, snprintf=SNPRINTF, lk_printf=PRINTF, udelay=UDELAY,
@@ -176,4 +188,8 @@ LK_SYMS = dict(memset=MEMSET, memcpy=MEMCPY, snprintf=SNPRINTF, lk_printf=PRINTF
                msdc_src_hz_tbl=MSDC_SRC_HZ_TBL, slot_suffix=GET_SUFFIX, vmm_alloc_physical=VMM_ALLOC_PHYSICAL,
                kernel_aspace=KERNEL_ASPACE, detect_key=DETECT_KEY, wdt_kick=WDT_KICK, mmc_cmd=MMC_CMD,
                get_serial=GET_SERIAL, get_vbat=GET_VBAT, cur_ms=CURTIME,
-               platform_halt=HALT)
+               platform_halt=HALT, set_color=SETCOLOR, video_fg=VIDEO_FG,
+               udc_request_queue=UDC_QUEUE, flash_cmd=FB_FLASH_CMD, active_cmd=FB_ACTIVE_CMD, erase_cmd=FB_ERASE_CMD, usb_write=USB_WRITE, event_wait_timeout=EVENT_WAIT, pmic_key=0x2a20c, key_codes=0xc1abc, bl_version=0x6420, fb_product=0x8df8f,
+               boot_mode=0xa4d8, kern_next=KERN_NEXT, wdt_exp=EXP_TYPE,
+               kcmd_add=0xfe18, kcmd_buf=0x115b90, mb_tab=0x11dbb0,
+               disp_trigger=DISP_TRIGGER, disp_flags=DISP_FLAGS)

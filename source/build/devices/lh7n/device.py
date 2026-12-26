@@ -4,12 +4,13 @@
 # (all functions/hooks unique 1.00 except NOBLOW_SITE, set by hand), data via the same adrp refs (all votes agree).
 # Panel ili7807s / ft8726 (_lh7n), 1080x2460 like the X6833B. Chain as on the X678B (build/build_lh7n.sh): noblow + freespace
 # before Morpheus, chunk B split. Same commands removed as on the X6833B (unlock commands kept).
-# NOT tested on a phone. SD board values (board.h) are copied from the X6833B (same SoC; unverified here).
+# Tested by obsvg216 (Telegram). SD board values (board.h) are copied from the X6833B (same SoC; unverified here).
 
 NAME = "lh7n"
-MODEL = "LH7n (V781)"
+MODEL = "TECNO POVA 5 (LH7n)"
 SOC = "MT6789"
 SCREEN_W, SCREEN_H = 1080, 2460
+SLIM = True                                # 2.2: shorter fallback fastboot screen (lk space)
 MODEL_CHIP = "LH7N"
 LINE2 = "Fenrir-LH7N-H894"
 
@@ -29,8 +30,8 @@ IN_NOBLOW = {"42b0e8a1": "v11"}
 IN_FREESPACE = {"6afb899a": "nb"}
 IN_MORPHEUS = "dbca71f3"
 IN_SDCARD = {}
-IN_SDCARD_STORAGE = {"a0c1ce0e": "rel15"}
-IN_VENDORBOOT = {"9745a393": "relsd"}
+IN_SDCARD_STORAGE = {"a0c1ce0e": "rel15", "5510553b": "pub15"}
+IN_VENDORBOOT = {"9745a393": "relsd", "3e4ea036": "pubsd"}
 
 # ---------------- lk functions ----------------
 DETECT_KEY = 0x1cb34
@@ -128,6 +129,8 @@ NOBLOW_SITE, EFUSE_BLOW = 0xd0b8, 0x311ac
 # Transsion "OFFLINE LOCK" 0x66874 (called at 0xd0c0): same routine as on the X678B; its `tbz w8, #2` -> `b` ("not
 # supported" path): the fuse is still read and reported on the cmdline, the blow is never reached.
 NOBLOW_EXTRA = [(0x66898, 0x361001a8, 0x1400000d)]
+# burner calls that stay (fusecheck.py stops the build at any other one): the firmware's own rollback counters, not touched by Morpheus
+FUSE_CHECKED = {("lk", 0x72f34): "rollback counter (set_avb_otp_ver)", ("bl2_ext", 0x5e62c): "rollback counter (sec_otp_ver_update)"}
 SD_CMD2_SITE, SD_CMD3 = 0x26ae4, 0x26b60
 SD_CMD2_ORIG = 0xb9404be8
 SD_FLASHID_SITE = 0x26a28
@@ -168,6 +171,7 @@ VB_NAMES = (0xc0ee0, 0xc1000)
 OVL_OFF, OVL_VA, OVL_MAX = 0x300000, 0xffff00004e000000, 0x40000
 IO_PAGES = [0x10000000, 0x10001000, 0x10005000, 0x11240000, 0x11d40000, 0x11ea0000, 0x11ef0000]
 SD_CARD_DETECT = (0x10005200, 7)           # copied from X6833B: UNVERIFIED
+SD_ON = "NOT CHECKED: values copied from the X6833B (same chip). Kept on because 2.1 was released with it"
 
 LK_SYMS = dict(memset=MEMSET, memcpy=MEMCPY, snprintf=SNPRINTF, lk_printf=PRINTF, udelay=UDELAY,
                malloc=MALLOC, free=FREE, fastboot_info=FB_INFO, fastboot_okay=FB_OKAY, fastboot_fail=FB_FAIL,
@@ -179,3 +183,23 @@ LK_SYMS = dict(memset=MEMSET, memcpy=MEMCPY, snprintf=SNPRINTF, lk_printf=PRINTF
                kernel_aspace=KERNEL_ASPACE, detect_key=DETECT_KEY, wdt_kick=WDT_KICK, mmc_cmd=MMC_CMD,
                get_serial=GET_SERIAL, get_vbat=GET_VBAT, cur_ms=CURTIME,
                platform_halt=HALT)
+
+# ---------------- 2.2 (developer source): found with tools/mapdev.py, see the x6833b file for what each one is ----------------
+DISP_TRIGGER = 0x47cb4
+DISP_FLAGS = 0x1c1fa0
+UDC_QUEUE = 0x4aac0
+H_RX = 0x96dc
+FB_FLASH_CMD = 0x75e4
+H_FLASH_REG = 0x7480
+KERN_NEXT = 0x65f88
+H_KERN = 0xc52c
+EVENT_WAIT = 0xe41c
+H_UWAIT = 0x96ec
+H_UONLINE = 0x99c8
+FB_ACTIVE_CMD = 0x5ebc
+H_ACTIVE_REG = 0x58a8
+BL_HDR = 0x1c2c60
+BL_BUF = 0x1c2c70
+LK_SYMS.update(udc_request_queue=UDC_QUEUE, flash_cmd=FB_FLASH_CMD, active_cmd=FB_ACTIVE_CMD, event_wait_timeout=EVENT_WAIT,
+               kern_next=KERN_NEXT, wdt_exp=EXP_TYPE, disp_trigger=DISP_TRIGGER, disp_flags=DISP_FLAGS, set_color=SETCOLOR, video_fg=VIDEO_FG,
+               pmic_key=0x2a210, key_codes=0xc1abc, bl_version=0x6420, fb_product=0x8df8f, boot_mode=0xa4d8, kcmd_add=0xfe1c, kcmd_buf=0x115b90, mb_tab=0x11dbb0)

@@ -43,8 +43,15 @@ static int info(char *msg)
 		snprintf(msg, 96, "card %s, %u MB, %s", name, mb, e);
 	} else {
 		fr = fat_free(&f, dev, buf, 256u << 10);
-		snprintf(msg, 96, "card %s, %u MB, FAT32 at LBA %u, %u KB clusters, free %u MB, label %.11s", name, mb,
-			 f.lba, f.spc / 2, (u32)(((u64)fr * f.spc) >> 11), f.label);
+#ifdef MORPHEUS_DEV
+#define FSF "%s"
+#define FSV f.ex ? "exFAT" : "FAT32",
+#else
+#define FSF "FAT32"
+#define FSV
+#endif
+		snprintf(msg, 96, "card %s, %u MB, " FSF " at LBA %u, %u KB clusters, free %u MB, label %.11s", name, mb,
+			 FSV f.lba, f.spc / 2, (u32)(((u64)fr * f.spc) >> 11), f.label);
 	}
 	fastboot_info(msg);
 	if (buf)
@@ -67,7 +74,7 @@ static void hex(char *out, const u8 *p, u32 n)
 }
 
 /* SHA-256 self-test: "abc" and the 56-byte two-block vector (FIPS 180-4 examples) */
-static int sha_selftest(char *msg)
+__attribute__((unused)) static int sha_selftest(char *msg)
 {
 	static const char v2[] = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
 	struct sha256 c;
@@ -84,7 +91,7 @@ static int sha_selftest(char *msg)
 
 /* oem sd wtest: first SD write from lk. 8 sectors in the gap between the MBR and partition 1 (unused by FAT):
  * save, write a pattern, read back + compare, write the saved bytes back, read back + compare. */
-static int wtest(char *msg)
+__attribute__((unused)) static int wtest(char *msg)
 {
 	u32 mb, i, lba;
 	const char *e = sd_start(&mb, msg);
@@ -315,30 +322,91 @@ static int fb_restore(const char *a, char *msg)
 	return 0;
 }
 
+#ifdef MORPHEUS_DEV
+int ovl_run(const char *arg, char *msg, u8 *st);
+
+/* f(arg, msg, st) with the stack pointer at top; x29 (kept by every function) brings the caller's stack back */
+static __attribute__((naked, noinline)) int stk_call(const char *arg, char *msg, u8 *st, u8 *top)
+{
+	__asm__("stp x29, x30, [sp, #-16]!\n mov x29, sp\n mov sp, x3\n bl ovl_run\n mov sp, x29\n ldp x29, x30, [sp], #16\n ret\n");
+}
+
+/* Entry. lk's boot thread has a stack of 8 KB only (app record of mt_boot_init) and its thread record right below it: a ROM page + a card job
+ * ran over it (data fault in wait_queue_wake_one, 2026-12-19). So everything here runs on a stack of its own, STK_SIZE, kept until the next
+ * reboot. A second thread that comes in meanwhile (USB events) gets one for that call. No memory = lk's stack, as before. */
 int ovl_main(const char *arg, char *msg, u8 *st)
 {
+	struct stk *k = stk_get();
+	u8 *t, *sp = __builtin_frame_address(0);
+	int r;
+	if (k && k->base && sp > k->base && sp <= k->base + STK_SIZE)
+		return ovl_run(arg, msg, st);           /* called from the storage code itself */
+	if (k && !__atomic_exchange_n(&k->busy, 1, __ATOMIC_ACQUIRE)) {
+		if (!k->base && (t = malloc(STK_SIZE + 16))) {
+			t = (u8 *)(((u64)t + 15) & ~15UL);
+			stk_paint(t);
+			k->base = t;
+		}
+		r = k->base ? stk_call(arg, msg, st, k->base + STK_SIZE) : ovl_run(arg, msg, st);
+		if (k->base && st != (u8 *)3)            /* not for the many small fastboot events */
+			stk_say(k);
+		__atomic_store_n(&k->busy, 0, __ATOMIC_RELEASE);
+		return r;
+	}
+	t = malloc(STK_SIZE + 16);
+	if (!t)
+		return ovl_run(arg, msg, st);
+	r = stk_call(arg, msg, st, (u8 *)(((u64)t + 15) & ~15UL) + STK_SIZE);
+	free(t);
+	return r;
+}
+
+int ovl_run(const char *arg, char *msg, u8 *st)
+#else
+int ovl_main(const char *arg, char *msg, u8 *st)
+#endif
+{
 	u32 mb;
+#ifdef MORPHEUS_DEV
+	if (st == (u8 *)3)                         /* fastboot event (resident fb_ev) */
+		return fb_event_ext((const u64 *)arg);
+#endif
 #ifdef MORPHEUS_MULTI
 	if (st == (u8 *)1)                         /* fastboot oem rom */
 		return rom_fb(arg, msg);
 #ifdef MORPHEUS_REL
 	if (st == (u8 *)2) {                       /* fastboot oem morpheus */
 		if (streq(arg, "version") || streq(arg, "init")) {
+#ifdef MORPHEUS_DEV
+			fastboot_info("Morpheus " VER_NO);
+#else
 			fastboot_info("Morpheus " MORPHEUS_REL);
+#endif
 			return 0;
 		}
+#ifdef MORPHEUS_DEV
+		return dev_fb(arg, msg);
+#else
 		snprintf(msg, 96, "usage: oem morpheus version");
 		return 1;
+#endif
 	}
 #endif
 	if (st && streq(arg, "early")) {
 		rom_early(st);
+#ifdef MORPHEUS_DEV
+		dev_early();
+		table_sd();
+#endif
 		return 0;
 	}
+#ifdef MORPHEUS_DEV
+#else
 	if (st && streq(arg, "rom")) {
 		rom_open(st);
 		return 0;
 	}
+#endif
 	if (st && streq(arg, "probe"))
 		rom_probe(st);
 #endif
@@ -349,7 +417,7 @@ int ovl_main(const char *arg, char *msg, u8 *st)
 				snprintf(msg, 96, "%s", e);
 			return 1;
 		}
-		snprintf(msg, 96, "sdmmc1: %u MB, block %u", mb, *(u32 *)(emmc_card + 0xc));
+		snprintf(msg, 96, "sdmmc1: %u MB, block %u", mb, *(u32 *)(sd_card() + 0xc));
 		fastboot_info(msg);
 		return 0;
 	}
@@ -359,18 +427,26 @@ int ovl_main(const char *arg, char *msg, u8 *st)
 	}
 #ifdef MORPHEUS_MENU
 	if (st && streq(arg, "probe")) {           /* from the menu (x28 = st) */
+#ifdef MORPHEUS_DEV
+		ui_main(st);
+#else
 		storage_probe(st);
+#endif
 		return 0;
 	}
+#ifndef MORPHEUS_DEV
 	if (st && streq(arg, "open")) {
 		storage_open(st);
 		return 0;
 	}
 #endif
+#endif
 	if (streq(arg, "info"))
 		return info(msg);
+#ifndef MORPHEUS_PUB
 	if (streq(arg, "wtest"))
 		return wtest(msg);
+#endif
 	if (!neq(arg, "backup ", 7))
 		return fb_backup(arg + 7, msg);
 	if (streq(arg, "list"))
@@ -381,12 +457,25 @@ int ovl_main(const char *arg, char *msg, u8 *st)
 		return fb_delete(arg + 7, msg);
 	if (!neq(arg, "restore ", 8))
 		return fb_restore(arg + 8, msg);
+#if defined(MORPHEUS_TOUCH) && !defined(MORPHEUS_PUB)
+	if (streq(arg, "touch"))
+		return touch_fb("", msg);
+	if (!neq(arg, "touch ", 6))
+		return touch_fb(arg + 6, msg);
+#endif
+#ifndef MORPHEUS_PUB
 	if (streq(arg, "hello")) {
 		snprintf(msg, 96, "storage code at %p, sha256 self-test %s", (void *)ovl_main,
 			 sha_selftest(msg) ? "FAILED" : "ok");
 		fastboot_info(msg);
 		return 0;
 	}
+#else
+	if (streq(arg, "help")) {
+		fastboot_info("oem sd init|off|info|backup <p,..|all>|list [n]|restore [n:]<p,..>|delete <n>");
+		return 0;
+	}
+#endif
 	if (streq(arg, "help")) {
 		fastboot_info("oem sd init|off|info|wtest|backup <p,..|all>|list [n]|restore [n:]<p,..>|delete <n>|hello");
 		return 0;

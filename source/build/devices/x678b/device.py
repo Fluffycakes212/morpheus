@@ -13,6 +13,7 @@ MODEL = "Infinix Note 30 Pro (X678B)"
 SOC = "MT6789"
 SCREEN_W, SCREEN_H = 1080, 2400
 FOOT_RULE_Y, FOOT_Y = 2236, 2266          # footer rule + text (x6833b: 2296, 2326); 60 px shorter panel
+SLIM = True                                # 2.2: shorter fallback fastboot screen (lk space)
 MODEL_CHIP = "X678B"
 LINE2 = "Fenrir-X678B-H894"
 
@@ -33,8 +34,8 @@ IN_NOBLOW = {"e39f9c05": "v11"}
 IN_FREESPACE = {"7691b780": "nb"}
 IN_MORPHEUS = "fe762d86"
 IN_SDCARD = {}
-IN_SDCARD_STORAGE = {"878f47a6": "rel15"}
-IN_VENDORBOOT = {"6ed8c663": "relsd"}
+IN_SDCARD_STORAGE = {"878f47a6": "rel15", "7b1bd283": "pub15"}
+IN_VENDORBOOT = {"6ed8c663": "relsd", "5970ba7f": "pubsd"}
 
 # ---------------- lk functions ----------------
 DETECT_KEY = 0x1b968
@@ -134,6 +135,8 @@ NOBLOW_SITE, EFUSE_BLOW = 0xd0b0, 0x2ffe0
 # ("not supported" path) -> `b 0x64ce4`: the fuse is still read and offline_lock_state/version still go on the
 # cmdline, the blow is never reached. (site, expected insn word, new insn word)
 NOBLOW_EXTRA = [(0x64cb0, 0x361001a8, 0x1400000d)]
+# burner calls that stay (fusecheck.py stops the build at any other one): the firmware's own rollback counters, not touched by Morpheus
+FUSE_CHECKED = {("lk", 0x7134c): "rollback counter (set_avb_otp_ver)", ("bl2_ext", 0x5ca44): "rollback counter (sec_otp_ver_update)"}
 SD_CMD2_SITE, SD_CMD3 = 0x25918, 0x25994
 SD_CMD2_ORIG = 0xb9404be8
 SD_FLASHID_SITE = 0x2585c
@@ -183,6 +186,7 @@ VB_NAMES = (0x21e0, 0x2300)                # cave2 end: v20 command names + mess
 OVL_OFF, OVL_VA, OVL_MAX = 0x300000, 0xffff00004e000000, 0x40000
 IO_PAGES = [0x10000000, 0x10001000, 0x10005000, 0x11240000, 0x11d40000, 0x11ea0000, 0x11ef0000]
 SD_CARD_DETECT = (0x10005200, 7)           # copied from X6833B: UNVERIFIED on the X678B
+SD_ON = "NOT CHECKED: values copied from the X6833B (same chip). Kept on because 2.1 was released with it"
 
 LK_SYMS = dict(memset=MEMSET, memcpy=MEMCPY, snprintf=SNPRINTF, lk_printf=PRINTF, udelay=UDELAY,
                malloc=MALLOC, free=FREE, fastboot_info=FB_INFO, fastboot_okay=FB_OKAY, fastboot_fail=FB_FAIL,
@@ -194,3 +198,23 @@ LK_SYMS = dict(memset=MEMSET, memcpy=MEMCPY, snprintf=SNPRINTF, lk_printf=PRINTF
                kernel_aspace=KERNEL_ASPACE, detect_key=DETECT_KEY, wdt_kick=WDT_KICK, mmc_cmd=MMC_CMD,
                get_serial=GET_SERIAL, get_vbat=GET_VBAT, cur_ms=CURTIME,
                platform_halt=HALT)
+
+# ---------------- 2.2 (developer source): found with tools/mapdev.py, see the x6833b file for what each one is ----------------
+DISP_TRIGGER = 0x46ae8
+DISP_FLAGS = 0x1a1f20
+UDC_QUEUE = 0x498f4
+H_RX = 0x96d4
+FB_FLASH_CMD = 0x75dc
+H_FLASH_REG = 0x7478
+KERN_NEXT = 0x643a0
+H_KERN = 0xc524
+EVENT_WAIT = 0xe414
+H_UWAIT = 0x96e4
+H_UONLINE = 0x99c0
+FB_ACTIVE_CMD = 0x5eb4
+H_ACTIVE_REG = 0x58a0
+BL_HDR = 0x1a29c8
+BL_BUF = 0x1a29d8
+LK_SYMS.update(udc_request_queue=UDC_QUEUE, flash_cmd=FB_FLASH_CMD, active_cmd=FB_ACTIVE_CMD, event_wait_timeout=EVENT_WAIT,
+               kern_next=KERN_NEXT, wdt_exp=EXP_TYPE, disp_trigger=DISP_TRIGGER, disp_flags=DISP_FLAGS, set_color=SETCOLOR, video_fg=VIDEO_FG,
+               pmic_key=0x29044, key_codes=0xbea84, bl_version=0x6418, fb_product=0x8bf8f, boot_mode=0xa4d0, kcmd_add=0xfe14, kcmd_buf=0xf5b90, mb_tab=0xfdbb0)

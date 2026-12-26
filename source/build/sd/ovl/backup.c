@@ -24,6 +24,13 @@ static const volatile struct { char tag[8]; u64 v; } piece = { "PIECESZ:", 2048u
 #define PIECE (piece.v)
 #define CHUNK (4u << 20)                /* bytes per read / write */
 #define TOC "BACKUP  TXT"
+#ifdef MORPHEUS_DEV     /* per-ROM backups (dev.c): pg->names maps parts[] to one ROM's partitions; files keep parts[] names */
+#define PN(pg, i) ((pg)->names && (pg)->names[i] ? (pg)->names[i] : parts[i].name)
+#define ROM_OF(pg) ((pg)->names ? (pg)->rom : rom_active())
+#else
+#define PN(pg, i) parts[i].name
+#define ROM_OF(pg) rom_active()
+#endif
 
 u32 cur_ms(void);
 const char *get_serial(void);           /* lk 0xd1a0 */
@@ -59,6 +66,20 @@ static void lname(char *o, u32 i, u32 piece, u32 npiece)
 		snprintf(o, 40, "%s.img", parts[i].name);
 }
 
+#ifdef MORPHEUS_DEV
+/* a piece on exFAT is found by its long name (there are no 8.3 names) */
+static int piece_find(struct vol *v, clus_t dir, u32 i, u32 p, u32 np, const char *nm, struct dent *e)
+{
+	char ln[40];
+	if (!v->f.ex)
+		return dir_find(v, dir, nm, e);
+	lname(ln, i, p, np);
+	return ex_find(v, dir, ln, e);
+}
+#else
+#define piece_find(v, dir, i, p, np, nm, e) dir_find(v, dir, nm, e)
+#endif
+
 static void hex(char *o, const u8 *p, u32 n)
 {
 	static const char d[] = "0123456789abcdef";
@@ -70,17 +91,27 @@ static void hex(char *o, const u8 *p, u32 n)
 	o[2 * n] = 0;
 }
 
+#ifdef MORPHEUS_DEV
+#define STEP_AT(p, n) ((p)->cur = (n))
+#define STEP_TOT(p, n) ((p)->stot = (n))
+#else
+#define STEP_AT(p, n)
+#define STEP_TOT(p, n)
+#endif
 static void tick(struct prog *pg, u64 n)
 {
 	pg->done += n;
 	pg->pdone += n;
+#ifdef MORPHEUS_DEV
+	pg->sdone[pg->cur] += n;
+#endif
 	wdt_kick();
 	if (pg->cb)
 		pg->cb(pg);
 }
 
 /* hash file pieces of partition i on the card (size bytes) into out; 0 ok */
-static const char *hash_files(struct vol *v, u32 dir, u32 i, u64 size, u8 *buf, u8 *out, struct prog *pg)
+static const char *hash_files(struct vol *v, clus_t dir, u32 i, u64 size, u8 *buf, u8 *out, struct prog *pg)
 {
 	struct sha256 h;
 	struct fcur fc;
@@ -91,7 +122,7 @@ static const char *hash_files(struct vol *v, u32 dir, u32 i, u64 size, u8 *buf, 
 	sha256_init(&h);
 	for (p = 0; p < np; p++) {
 		n83(nm, i, p);
-		if (dir_find(v, dir, nm, &e))
+		if (piece_find(v, dir, i, p, np, nm, &e))
 			return "file missing on the card";
 		left = size - off < PIECE ? size - off : PIECE;
 		if (e.size != left)
@@ -116,27 +147,91 @@ static const char *hash_files(struct vol *v, u32 dir, u32 i, u64 size, u8 *buf, 
 	return 0;
 }
 
-static int toc_write(struct vol *v, u32 dir, struct bk *b, u32 mask, u8 *buf)
+static int toc_write(struct vol *v, clus_t dir, struct bk *b, u32 mask, u8 *buf)
 {
 	char *t = (char *)buf, sh[65];
-	u32 i, n, first;
+	u32 i, n;
+	clus_t first;
 	n = snprintf(t, 128, "MORPHEUS-BACKUP 1\nserial %s\n", phone_serial());
 #ifdef MORPHEUS_MULTI
+#ifdef MORPHEUS_DEV
+	n += snprintf(t + n, 16, "rom %u\n", b[0].rom);
+#else
 	n += snprintf(t + n, 16, "rom %u\n", rom_active());
+#endif
 #endif
 	for (i = 0; i < NPART; i++) {
 		if (!(mask >> i & 1))
 			continue;
 		hex(sh, b[i].sha, 32);
-		n += snprintf(t + n, 160, "%s %llu %s %u\n", parts[i].name, (unsigned long long)b[i].size, sh, b[i].nfile);
+		n += snprintf(t + n, 160, "%s %llu %s %u", parts[i].name, (unsigned long long)b[i].size, sh, b[i].nfile);
+		if (b[i].used < b[i].size)
+			n += snprintf(t + n, 32, " used %llu", (unsigned long long)b[i].used);
+		t[n++] = '\n';
 	}
 	n += snprintf(t + n, 8, "end\n");
 	if (fat_alloc(v, (n + v->f.spc * 512 - 1) / (v->f.spc * 512), &first))
 		return -1;
+#ifdef MORPHEUS_DEV                     /* a cluster can be bigger than buf */
+	memset(t + n, 0, 512 - n % 512);
+#else
 	memset(t + n, 0, v->f.spc * 512 - n % (v->f.spc * 512));
-	if (v_wr(v, (v->f.data + (first - 2) * v->f.spc), t, (n + 511) / 512))
+#endif
+	if (v_wr(v, (v->f.data + ((u32)first - 2) * v->f.spc), t, (n + 511) / 512))
 		return -1;
 	return dir_add(v, dir, TOC, "BACKUP.TXT", first, n, 0x20);
+}
+
+/* super: the end of the last extent any metadata slot uses (liblp: geometry at 4096, metadata slots from 12288, primary
+ * then backup copies; extent {u64 sectors, u32 type, u64 start sector, u32 device}, type 0 = linear), rounded up to 1 MB.
+ * Anything not understood = the whole partition. */
+static u32 rd32(const u8 *p) { return p[0] | p[1] << 8 | p[2] << 16 | (u32)p[3] << 24; }
+static u64 rd64(const u8 *p) { return rd32(p) | (u64)rd32(p + 4) << 32; }
+static u64 lp_used(const char *name, u64 size)
+{
+	void *d;
+	u8 *b;
+	u32 max, ns, s, hs, off, num, es, i;
+	u64 end, top;
+	d = bio_open_by_label(name);
+	b = malloc(0x10000);
+	top = 0;
+	if (!d || !b || bio_read(d, b, 4096, 4096) != 4096 || rd32(b) != 0x616c4467u)
+		goto whole;
+	max = rd32(b + 40);
+	ns = rd32(b + 44);
+	if (max < 512 || max > 0x10000 || max % 512 || !ns || ns > 4)
+		goto whole;
+	top = 12288 + (u64)max * ns * 2;                /* every metadata copy */
+	for (s = 0; s < ns; s++) {
+		if (bio_read(d, b, 12288 + (u64)max * s, max) != (long)max || rd32(b) != 0x414c5030u)
+			continue;
+		hs = rd32(b + 8);
+		off = rd32(b + 92);
+		num = rd32(b + 96);
+		es = rd32(b + 100);
+		if (hs < 128 || hs > max || es < 24 || es > 64 || (u64)hs + off + (u64)num * es > max)
+			goto whole;
+		for (i = 0; i < num; i++) {
+			const u8 *x = b + hs + off + i * es;
+			if (rd32(x + 8) != 0)
+				continue;               /* zero extents take no room */
+			if (rd32(x + 20) != 0)
+				goto whole;             /* a second block device: not handled */
+			end = (rd64(x + 12) + rd64(x)) * 512;
+			if (end > top)
+				top = end;
+		}
+	}
+	top = (top + (1 << 20) - 1) & ~(u64)((1 << 20) - 1);
+	if (top > size)
+whole:
+		top = size;
+	if (b)
+		free(b);
+	if (d)
+		bio_close(d);
+	return top;
 }
 
 static u64 sel_bytes(u32 mask, u64 *sz)
@@ -150,7 +245,7 @@ static u64 sel_bytes(u32 mask, u64 *sz)
 }
 
 /* ---- backup folders ---- */
-struct scan { char nm[99][11]; u32 cl[99]; };
+struct scan { char nm[99][11]; clus_t cl[99]; };
 
 static void set_n83(char *o, u32 num) { snprintf(o, 12, "BACKUP%02u   ", num); }
 
@@ -163,10 +258,14 @@ static u32 set_num(const char *n)       /* "BACKUP07   " -> 7, else 0 */
 
 /* old layout (BACKUP.TXT right in MORPHEUS/): that folder becomes MORPHEUS/BACKUP01. Order: the new MORPHEUS is
  * complete before the root entry is switched to it (one sector write). */
-static int migrate(struct vol *v, u32 *mdir)
+static int migrate(struct vol *v, clus_t *mdir)
 {
 	struct dent e, r;
-	u32 old = *mdir, nc;
+	clus_t old = *mdir, nc;
+#ifdef MORPHEUS_DEV
+	if (v->f.ex)
+		return 0;                       /* that layout was FAT32 only */
+#endif
 	if (dir_find(v, old, TOC, &e))
 		return 0;
 	if (dir_find(v, v->f.root, "MORPHEUS   ", &r) || dir_new(v, v->f.root, &nc) ||
@@ -178,9 +277,13 @@ static int migrate(struct vol *v, u32 *mdir)
 }
 
 /* folders of the backups in mdir (old layout: mdir itself = 01) */
-static u32 scan_sets(struct vol *v, u32 mdir, struct scan *sc)
+static u32 scan_sets(struct vol *v, clus_t mdir, struct scan *sc)
 {
 	struct dent e;
+#ifdef MORPHEUS_DEV
+	if (v->f.ex)
+		return dir_subdirs(v, mdir, sc->nm, sc->cl, 99);
+#endif
 	if (!dir_find(v, mdir, TOC, &e)) {
 		memcpy(sc->nm[0], "BACKUP01   ", 11);
 		sc->cl[0] = mdir;
@@ -190,10 +293,11 @@ static u32 scan_sets(struct vol *v, u32 mdir, struct scan *sc)
 }
 
 /* backup *num (0 = newest) -> its folder; *num = the number found */
-static const char *set_find(struct vol *v, u32 *num, u32 *dir)
+static const char *set_find(struct vol *v, u32 *num, clus_t *dir)
 {
 	struct scan *sc = malloc(sizeof(*sc));
-	u32 mdir, i, n, k, found = 0;
+	clus_t mdir;
+	u32 i, n, k, found = 0;
 	if (!sc)
 		return "out of memory";
 	if (dir_morpheus(v, &mdir, 0)) {
@@ -216,7 +320,7 @@ static const char *set_find(struct vol *v, u32 *num, u32 *dir)
 }
 
 /* delete backup folder sn (8.3) in mdir: entry first, then its files and clusters */
-static int set_del(struct vol *v, u32 mdir, const char *sn)
+static int set_del(struct vol *v, clus_t mdir, const char *sn)
 {
 	struct dent e;
 	if (dir_find(v, mdir, sn, &e) || !(e.attr & 0x10) || e.clus < 2)
@@ -230,7 +334,7 @@ static int set_del(struct vol *v, u32 mdir, const char *sn)
 const char *backup_delete(u32 num, char *msg)
 {
 	struct vol v;
-	u32 mdir;
+	clus_t mdir;
 	char sn[12];
 	const char *r;
 	u8 *sec = malloc(512);
@@ -261,8 +365,9 @@ const char *backup_run(u32 mask, struct prog *pg, char *msg, u32 *num)
 	struct bk *b;
 	struct sha256 h;
 	struct fcur fc;
-	u64 sz[NPART], off, left;
-	u32 i, p, np, first, lba, n, dir, clb, mdir, made = 0;
+	u64 sz[NPART], sv[NPART], off, left;
+	u32 i, p, np, lba, n, clb, made = 0;
+	clus_t first, dir, mdir;
 	char nm[12], ln[40], sn[12];
 	u8 *buf, *sec, sha[32];
 	void *dev = 0;
@@ -274,12 +379,16 @@ const char *backup_run(u32 mask, struct prog *pg, char *msg, u32 *num)
 	buf = sec + 512;
 	memset(b, 0, sizeof(*b) * NPART);
 	for (i = 0; i < NPART; i++) {
-		sz[i] = mask >> i & 1 ? part_size(parts[i].name) : 0;
+		sz[i] = mask >> i & 1 ? part_size(PN(pg, i)) : 0;
 		if ((mask >> i & 1) && (!sz[i] || sz[i] % 512)) {
 			snprintf(msg, 96, "partition %s not found", parts[i].name);
 			free(b);
 			return msg;
 		}
+		sv[i] = sz[i] && streq(parts[i].name, "super") ? lp_used(PN(pg, i), sz[i]) : sz[i];      /* what is saved */
+		if (sv[i] < sz[i])
+			lk_printf("[Morpheus] backup: %s %llu of %llu MB used, the rest not saved\n", PN(pg, i),
+				  (unsigned long long)(sv[i] >> 20), (unsigned long long)(sz[i] >> 20));
 	}
 	e = vol_open(&v, sec);
 	if (e) {
@@ -306,7 +415,7 @@ const char *backup_run(u32 mask, struct prog *pg, char *msg, u32 *num)
 	{       /* room? */
 		u32 fr = (fat_flush(&v), fat_count(&v.f, v.dev, buf, CHUNK)), need = 0;
 		for (i = 0; i < NPART; i++)
-			need += (u32)((sz[i] + clb - 1) / clb);
+			need += (u32)((sv[i] + clb - 1) / clb);
 		if (fr != 0xffffffffu && fr < need + 4) {
 			snprintf(msg, 96, "card too full: needs %u MB more", (u32)(((u64)(need + 4 - fr) * clb) >> 20));
 			e = msg;
@@ -320,26 +429,28 @@ const char *backup_run(u32 mask, struct prog *pg, char *msg, u32 *num)
 		goto out;
 	}
 	made = 1;
-	pg->total = sel_bytes(mask, sz) * 2;    /* write + read back */
+	pg->total = sel_bytes(mask, sv) * 2;    /* write + read back */
+	STEP_TOT(pg, pg->total / 2);
 	pg->done = 0;
 	for (i = 0; i < NPART; i++) {
 		if (!(mask >> i & 1))
 			continue;
 		pg->name = parts[i].name;
 		pg->pdone = 0;
-		pg->ptotal = sz[i] * 2;
+		pg->ptotal = sv[i] * 2;
 		pg->step = "Copying";
-		dev = bio_open_by_label(parts[i].name);
+		STEP_AT(pg, 0);
+		dev = bio_open_by_label(PN(pg, i));
 		if (!dev) {
 			snprintf(msg, 96, "partition %s not found", parts[i].name);
 			e = msg;
 			goto out;
 		}
-		np = (u32)((sz[i] + PIECE - 1) / PIECE);
+		np = (u32)((sv[i] + PIECE - 1) / PIECE);
 		sha256_init(&h);
 		off = 0;
 		for (p = 0; p < np; p++) {
-			left = sz[i] - off < PIECE ? sz[i] - off : PIECE;
+			left = sv[i] - off < PIECE ? sv[i] - off : PIECE;
 			n83(nm, i, p);
 			lname(ln, i, p, np);
 			if (fat_alloc(&v, (u32)((left + clb - 1) / clb), &first) ||
@@ -374,10 +485,12 @@ const char *backup_run(u32 mask, struct prog *pg, char *msg, u32 *num)
 		dev = 0;
 		sha256_final(&h, b[i].sha);
 		b[i].size = sz[i];
+		b[i].used = sv[i];
 		b[i].nfile = np;
 		fat_flush(&v);
 		pg->step = "Checking";
-		e = hash_files(&v, dir, i, sz[i], buf, sha, pg);
+		STEP_AT(pg, 1);
+		e = hash_files(&v, dir, i, sv[i], buf, sha, pg);
 		if (!e && neq(sha, b[i].sha, 32))
 			e = "read back from the card differs";
 		if (e) {
@@ -385,11 +498,18 @@ const char *backup_run(u32 mask, struct prog *pg, char *msg, u32 *num)
 			e = msg;
 			goto out;
 		}
-		snprintf(pg->line, sizeof(pg->line), "%s: %llu MB, checked", parts[i].name, (unsigned long long)(sz[i] >> 20));
+		if (sv[i] < sz[i])
+			snprintf(pg->line, sizeof(pg->line), "%s: %llu MB used of %llu, checked", parts[i].name,
+				 (unsigned long long)(sv[i] >> 20), (unsigned long long)(sz[i] >> 20));
+		else
+			snprintf(pg->line, sizeof(pg->line), "%s: %llu MB, checked", parts[i].name, (unsigned long long)(sz[i] >> 20));
 		pg->logline = 1;
 		if (pg->cb)
 			pg->cb(pg);
 	}
+#ifdef MORPHEUS_DEV
+	b[0].rom = ROM_OF(pg);
+#endif
 	if (toc_write(&v, dir, b, mask, buf))
 		e = "card write failed (BACKUP.TXT)";
 out:
@@ -428,7 +548,7 @@ static u64 num(const char *s)
 }
 
 /* reads BACKUP.TXT: b[] filled (present = in the backup), serial = the backup's phone serial (64 B). 0 ok */
-static const char *toc_parse(struct vol *v, u32 dir, struct bk *b, char *serial, u8 *buf)
+static const char *toc_parse(struct vol *v, clus_t dir, struct bk *b, char *serial, u8 *buf)
 {
 	struct dent e;
 	u32 i, k, lba;
@@ -451,7 +571,11 @@ static const char *toc_parse(struct vol *v, u32 dir, struct bk *b, char *serial,
 	}
 	fc_start(v, &fc, e.clus);
 	for (k = 0; k < e.size;) {
+#ifdef MORPHEUS_DEV
+		u32 n = fc_next(&fc, v->f.ex ? (64 << 10) - k : (64 << 10) - k > v->f.spc * 512 ? v->f.spc * 512 : 0, &lba);
+#else
 		u32 n = fc_next(&fc, (64 << 10) - k > v->f.spc * 512 ? v->f.spc * 512 : 0, &lba);
+#endif
 		if (!n || v_rd(v, lba, buf + k, n / 512)) {
 			r = "BACKUP.TXT unreadable";
 			goto out;
@@ -498,7 +622,13 @@ static const char *toc_parse(struct vol *v, u32 dir, struct bk *b, char *serial,
 			b[i].sha[k] = (u8)(hexval(w[2 * k]) << 4 | hexval(w[2 * k + 1]));
 		s = word(s, w, sizeof(w));
 		b[i].nfile = (u32)num(w);
-		b[i].present = b[i].size && b[i].nfile;
+		b[i].used = b[i].size;
+		s = word(s, w, sizeof(w));              /* the line may go on: "used <bytes>" (super) */
+		if (streq(w, "used")) {
+			s = word(s, w, sizeof(w));
+			b[i].used = num(w);
+		}
+		b[i].present = b[i].size && b[i].nfile && b[i].used && b[i].used <= b[i].size;
 	}
 out:
 	return r;
@@ -507,7 +637,7 @@ out:
 const char *backup_read(u32 num, struct bk *b, char *serial, char *msg)
 {
 	struct vol v;
-	u32 dir;
+	clus_t dir;
 	const char *r;
 	u8 *buf = malloc(64 << 10);
 	(void)msg;
@@ -536,7 +666,8 @@ const char *backup_sets(struct bset *out, u32 *n, char *msg)
 	struct bk *b;
 	struct bset t;
 	char ser[64];
-	u32 mdir, i, j, k;
+	clus_t mdir;
+	u32 i, j, k;
 	const char *r;
 	u8 *buf = malloc((64 << 10) + sizeof(*sc) + sizeof(*b) * NPART);
 	(void)msg;
@@ -568,7 +699,7 @@ const char *backup_sets(struct bset *out, u32 *n, char *msg)
 			for (j = 0; j < NPART; j++)
 				if (b[j].present) {
 					t.nparts++;
-					t.bytes += b[j].size;
+					t.bytes += b[j].used;
 				}
 		}
 		for (j = *n; j > 0 && out[j - 1].num < t.num; j--)     /* newest first */
@@ -595,7 +726,8 @@ const char *restore_run(u32 num, u32 mask, struct bk *b, struct prog *pg, char *
 	struct fcur fc;
 	struct dent e;
 	struct sha256 h;
-	u32 i, p, dir, lba, n;
+	u32 i, p, lba, n;
+	clus_t dir;
 	u64 off, left, tot = 0;
 	char nm[12];
 	u8 *buf, *sec, sha[32];
@@ -606,7 +738,11 @@ const char *restore_run(u32 num, u32 mask, struct bk *b, struct prog *pg, char *
 		return "out of memory";
 #ifdef MORPHEUS_MULTI
 	for (i = 0; i < NPART; i++)             /* boot_a, super ... are the running ROM's: never another ROM's backup */
-		if ((mask >> i & 1) && parts[i].group != G_RADIO && b[0].rom != rom_active()) {
+		if ((mask >> i & 1) && parts[i].group != G_RADIO && b[0].rom != rom_active()
+#ifdef MORPHEUS_DEV
+		    && !pg->names               /* per-ROM restore: the target ROM is chosen on screen */
+#endif
+		    ) {
 			free(buf);
 			snprintf(msg, 96, b[0].rom == 1 ? "backup of Main: select Main first" :
 				 "backup of ROM %u: select that ROM first", b[0].rom);
@@ -628,24 +764,26 @@ const char *restore_run(u32 num, u32 mask, struct bk *b, struct prog *pg, char *
 				r = "partition not in the backup";
 				goto out;
 			}
-			if (part_size(parts[i].name) != b[i].size) {
+			if (part_size(PN(pg, i)) != b[i].size) {
 				snprintf(msg, 96, "%s: size differs from the backup", parts[i].name);
 				r = msg;
 				goto out;
 			}
-			tot += b[i].size;
+			tot += b[i].used;
 		}
 	pg->total = tot * 3;
+	STEP_TOT(pg, tot);
 	pg->done = 0;
 	/* 1. check the whole backup first: nothing is written if any piece is wrong */
 	pg->step = "1/3 Checking the backup";
+	STEP_AT(pg, 0);
 	for (i = 0; i < NPART; i++) {
 		if (!(mask >> i & 1))
 			continue;
 		pg->name = parts[i].name;
 		pg->pdone = 0;
-		pg->ptotal = b[i].size;
-		r = hash_files(&v, dir, i, b[i].size, buf, sha, pg);
+		pg->ptotal = b[i].used;
+		r = hash_files(&v, dir, i, b[i].used, buf, sha, pg);
 		if (!r && neq(sha, b[i].sha, 32))
 			r = "checksum differs: backup damaged";
 		if (r) {
@@ -660,13 +798,14 @@ const char *restore_run(u32 num, u32 mask, struct bk *b, struct prog *pg, char *
 		pg->cb(pg);
 	/* 2. write */
 	pg->step = "2/3 Writing";
+	STEP_AT(pg, 1);
 	for (i = 0; i < NPART; i++) {
 		if (!(mask >> i & 1))
 			continue;
 		pg->name = parts[i].name;
 		pg->pdone = 0;
-		pg->ptotal = b[i].size;
-		dev = bio_open_by_label(parts[i].name);
+		pg->ptotal = b[i].used;
+		dev = bio_open_by_label(PN(pg, i));
 		if (!dev) {
 			r = "partition not found";
 			goto out;
@@ -674,7 +813,7 @@ const char *restore_run(u32 num, u32 mask, struct bk *b, struct prog *pg, char *
 		off = 0;
 		for (p = 0; p < b[i].nfile; p++) {
 			n83(nm, i, p);
-			if (dir_find(&v, dir, nm, &e)) {
+			if (piece_find(&v, dir, i, p, b[i].nfile, nm, &e)) {
 				r = "file missing on the card";
 				goto out;
 			}
@@ -707,20 +846,21 @@ const char *restore_run(u32 num, u32 mask, struct bk *b, struct prog *pg, char *
 	}
 	/* 3. read back */
 	pg->step = "3/3 Reading back";
+	STEP_AT(pg, 2);
 	for (i = 0; i < NPART; i++) {
 		if (!(mask >> i & 1))
 			continue;
 		pg->name = parts[i].name;
 		pg->pdone = 0;
-		pg->ptotal = b[i].size;
-		dev = bio_open_by_label(parts[i].name);
+		pg->ptotal = b[i].used;
+		dev = bio_open_by_label(PN(pg, i));
 		if (!dev) {
 			r = "partition not found";
 			goto out;
 		}
 		sha256_init(&h);
-		for (off = 0; off < b[i].size; off += n) {
-			n = b[i].size - off < CHUNK ? (u32)(b[i].size - off) : CHUNK;
+		for (off = 0; off < b[i].used; off += n) {           /* super: its used part (what the backup holds) */
+			n = b[i].used - off < CHUNK ? (u32)(b[i].used - off) : CHUNK;
 			if (bio_read(dev, buf, off, n) != (long)n) {
 				r = "read back failed";
 				goto out;

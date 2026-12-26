@@ -57,16 +57,16 @@ def make_card(name, mb, spc, mbr):
 
 MULTI = b'\0oem rom\0' in L                # v21+: backups note which ROM they are from
 if MULTI:
-    from fakedisk import Disk, NB, BS
+    from fakedisk import Disk, NB, BS, PRI, BAK, ENT
     DISK = [Disk()]
     def rename(dk, pairs):               # both table copies, valid checksums
         import zlib
         for at in (1, NB - 1):
-            h = bytearray(dk.get(at)); e, n = struct.unpack_from('<QI', h, 0x48); r = bytearray(dk.read(e*BS, 4*BS))
+            h = bytearray(dk.get(at)); e, n = struct.unpack_from('<QI', h, 0x48); r = bytearray(dk.read(e*BS, ENT*BS))
             for a, b in pairs:
                 for i in range(0, n*128, 128):
                     if r[i+56:i+128].decode('utf-16le').split('\0')[0] == a: r[i+56:i+128] = b.encode('utf-16le').ljust(72, b'\0'); break
-            for i in range(4): dk.put(e + i, bytes(r[i*BS:i*BS + BS]))
+            for i in range(ENT): dk.put(e + i, bytes(r[i*BS:i*BS + BS]))
             struct.pack_into('<I', h, 0x58, zlib.crc32(r[:n*128])); struct.pack_into('<I', h, 16, 0)
             struct.pack_into('<I', h, 16, zlib.crc32(h[:92])); dk.put(at, bytes(h))
         return dk
@@ -79,14 +79,18 @@ PARTS = {'boot_a': blob(96 << 10), 'dtbo_a': blob(64 << 10), 'super': blob(300 <
 SERIAL = ['0123456789ABCDEF']
 
 CARD_IN, VBAT = [True], [3900]
+EXTRA = []                             # more stubs: fn(mu, X, ret) -> {lk address: handler} (test_wp.py)
+CW, CARD_FAIL = [], [None]            # writes to the card; fail from this one on
+SOC = [65]                              # Android's saved battery level (the only one that counts in 2.2)
 def run(arg, card_path, cmd=None):
+    CW.clear()
     f = open(card_path, 'r+b'); card = mmap.mmap(f.fileno(), 0)
     mu = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
     mu.mem_map(VA, 0x200000); mu.mem_write(VA, L)
     mu.mem_map(IOVA, 0x2000000); mu.mem_map(0x7f000000, 0x100000); mu.mem_map(HEAP, 64 << 20); mu.mem_map(DEVS, 0x10000)
     mu.mem_map(0, 0x10000)
     mu.mem_write(IOVA + 0x5200, struct.pack('<I', 0x80 if CARD_IN[0] else 0))
-    st = dict(info=[], reply=None, heap=HEAP, devs=[], mapped=False, pmic={}, writes=[])
+    st = dict(info=[], reply=None, heap=HEAP, devs=[], mapped=False, pmic={0x5aa: SOC[0] << 8}, writes=[])
     names = {}
     for i, n in enumerate(PARTS):
         h = DEVS + 0x100 * (i + 1); names[h] = n
@@ -151,7 +155,12 @@ def run(arg, card_path, cmd=None):
     def bio_write():
         d, buf, off, n = X(0), X(1), X(2), X(3)
         data = bytes(mu.mem_read(buf, n))
-        if d == CARDH: card[off:off + n] = data
+        if d == CARDH:
+            assert off + n <= len(card), 'write outside the card: %#x + %#x' % (off, n)
+            if off < 512: assert off == 0 and n == 512 and card[3:11] == b'EXFAT   ' and all(card[i] == data[i] or i in (106, 112) for i in range(512)), 'write to sector 0: %#x + %#x' % (off, n)
+            CW.append((off, n))
+            if CARD_FAIL[0] is not None and len(CW) > CARD_FAIL[0]: ret(-5); return
+            card[off:off + n] = data
         else: PARTS[names[d]][off:off + n] = data; st['writes'].append((names[d], off, n))
         ret(n)
     def vmm():
@@ -172,6 +181,7 @@ def run(arg, card_path, cmd=None):
              DEV.FB_OKAY: lambda: (st.__setitem__('reply', ('OKAY', cstr(X(0)))), ret()),
              DEV.FB_FAIL: lambda: (st.__setitem__('reply', ('FAIL', cstr(X(0)))), ret()),
              DEV.MMC_CMD: mmc_cmd, DEV.GET_SERIAL: serial, DEV.CURTIME: ms, DEV.WDT_KICK: lambda: ret(), DEV.GET_VBAT: lambda: ret(VBAT[0])}
+    for x in EXTRA: stubs.update(x(mu, X, ret))
     for a, fn in stubs.items():
         mu.hook_add(UC_HOOK_CODE, lambda mu, ad, sz, u, fn=fn: fn(), begin=VA + a, end=VA + a)
     mu.hook_add(UC_HOOK_CODE, lambda mu, ad, sz, u: mu.emu_stop(), begin=0xdead0, end=0xdead0)
@@ -196,9 +206,19 @@ def check(name, cond, detail=''):
 
 ORIG = {k: bytes(v) for k, v in PARTS.items() if v is not None}
 SEL = 'boot_a,dtbo_a,super,metadata,vbmeta_a,vbmeta_b,vbmeta_system_a,vbmeta_system_b,vbmeta_vendor_a,vbmeta_vendor_b,nvram'
-for cname, mb, spc, mbr in (("card_512B_mbr.img", 100, 1, True), ("card_32K_whole.img", 2100, 64, False)):
-    c = make_card(cname, mb, spc, mbr)
-    tag = '%s clusters %d B' % ('MBR' if mbr else 'no MBR', spc * 512)
+DEVB = os.environ.get('MORPHEUS_DEV') == '1'
+import exfat as XF
+CARDS = [("card_512B_mbr.img", 100, 1, True, None), ("card_32K_whole.img", 2100, 64, False, None)]
+if DEVB: CARDS += [("ex_4K_mbr.img", 100, 8, True, 'mbr'), ("ex_128K_gpt.img", 4096, 256, True, 'gpt'), ("ex_32M_whole.img", 12288, 65536, False, 'whole'), ("ex_512B.img", 64, 1, True, 'mbr')]
+if os.environ.get('ONLY_EX'): CARDS = CARDS[2:]
+if __name__ != '__main__': CARDS = []          # test_exfat.py uses run() and the fake phone
+_fat_files, _fsck = fat_files, fsck
+for cname, mb, spc, mbr, EX in CARDS:
+    if EX:
+        c = XF.make(os.path.join(TMP, cname), mb, spc * 512, None if EX == 'whole' else EX); fat_files = XF.files; fsck = XF.fsck; p2 = c + '.part'
+    else: c = make_card(cname, mb, spc, mbr); fat_files, fsck = _fat_files, _fsck
+    tag = '%s%s clusters %d B' % ('exFAT ' if EX else '', EX or ('MBR' if mbr else 'no MBR'), spc * 512)
+    if EX: mbr = False          # XF.fsck finds the partition itself
     s = run('backup ' + SEL, c)
     check('[%s] backup: OKAY, number 01' % tag, s['reply'] == ('OKAY', '') and 'backup 01 done' in s['info'][-1],
           (s['reply'], s['info'][-3:]))
@@ -266,15 +286,15 @@ for cname, mb, spc, mbr in (("card_512B_mbr.img", 100, 1, True), ("card_32K_whol
         run('delete 2', c)
     if b'oem morpheus\0' in L:          # release 2.1: oem rom check / savetable
         ROM = oem_table()['oem rom']; DISK[0].log = []
-        s = run('check', c, ROM); check('[%s] rom check: ready' % tag, s['reply'] == ('OKAY', '') and s['info'] == ['tables + slot: ok', 'battery: 3.90 V, ok', 'SD card: ok', "split: possible (erases Main's data)"], s['info'])
-        VBAT[0] = 3700; s = run('check', c, ROM); VBAT[0] = 3900
-        check('[%s] rom check: low battery' % tag, s['info'][1] == 'battery: 3.70 V, below 30%, charge first' and s['info'][3] == 'split: NOT possible now', s['info'])
+        s = run('check', c, ROM); check('[%s] rom check: ready' % tag, s['reply'] == ('OKAY', '') and s['info'] == ['tables + slot: ok', 'battery: 65 %, 3.90 V, ok' if DEVB else 'battery: 3.90 V, ok', 'SD card: ok', "split: possible (erases Main's data)"], s['info'])
+        VBAT[0] = 3700; SOC[0] = 24; s = run('check', c, ROM); VBAT[0] = 3900; SOC[0] = 65
+        check('[%s] rom check: low battery' % tag, s['info'][1] == ('battery: 24 %, 3.70 V, low: better charge first' if DEVB else 'battery: 3.70 V, below 30%, charge first') and (DEVB or s['info'][3] == 'split: NOT possible now'), s['info'])
         CARD_IN[0] = False; s = run('check', c, ROM); t = run('savetable', c, ROM); CARD_IN[0] = True
         check('[%s] no card: check says so, savetable fails' % tag, s['reply'] == ('OKAY', '') and s['info'][2] != 'SD card: ok' and s['info'][3] == 'split: NOT possible now' and t['reply'][0] == 'FAIL' and t['reply'][1], (s['info'], t['reply']))
         c2 = c + '.tab'; subprocess.run(['cp', '--sparse=always', c, c2], check=True); s = run('savetable', c2, ROM); s2 = run('savetable', c2, ROM); fm, _ = fat_files(c2, 'MORPHEUS')
-        want = DISK[0].read(0, 34*BS) + DISK[0].read((NB - 9)*BS, 9*BS)
+        want = DISK[0].read(0, PRI*BS) + DISK[0].read((NB - BAK)*BS, BAK*BS)
         pt = c2
-        if mbr: pt = c2 + '.part'; subprocess.run(['dd', 'if=' + c2, 'of=' + pt, 'bs=1M', 'skip=1', 'conv=sparse', 'status=none'], check=True)
+        if mbr and not EX: pt = c2 + '.part'; subprocess.run(['dd', 'if=' + c2, 'of=' + pt, 'bs=1M', 'skip=1', 'conv=sparse', 'status=none'], check=True)
         ok, out = fsck(pt); [os.remove(x) for x in {c2, pt}]
         check('[%s] savetable: GPT01 + GPT02 hold the table, fsck clean, phone not written' % tag, s['info'] == ['saved as MORPHEUS/GPT01.BIN'] and s2['info'] == ['saved as MORPHEUS/GPT02.BIN']
               and all(fm[n]['data'] == want for n in ('GPT01.BIN', 'GPT02.BIN')) and ok and not DISK[0].log, (s['info'], s['reply'], sorted(fm), out))
@@ -282,11 +302,13 @@ for cname, mb, spc, mbr in (("card_512B_mbr.img", 100, 1, True), ("card_32K_whol
     # damaged backup: nothing may be written
     with open(c, 'r+b') as f:
         e = files['boot_a.img']; files2, _ = fat_files(c)
+        if EX:
+            v = XF.Vol(c); f.seek(v.coff(e['clus']) + 10); x = f.read(1); f.seek(v.coff(e['clus']) + 10); f.write(bytes([x[0] ^ 1]))
         f.seek(0); s0 = f.read(512); base = struct.unpack_from('<I', s0, 0x1c6)[0] * 512 if s0[0x1c2] == 0x0c else 0
         f.seek(base); bs = f.read(512)
         bps, spcx, rsv, nfat = struct.unpack_from('<HBHB', bs, 11); fatsz, = struct.unpack_from('<I', bs, 0x24)
         doff = base + (rsv + nfat * fatsz) * 512 + (e['clus'] - 2) * spcx * 512
-        f.seek(doff + 10); x = f.read(1); f.seek(doff + 10); f.write(bytes([x[0] ^ 1]))
+        if not EX: f.seek(doff + 10); x = f.read(1); f.seek(doff + 10); f.write(bytes([x[0] ^ 1]))
     PARTS['boot_a'][0:4] = b'XXXX'
     s = run('restore boot_a', c)
     check('[%s] damaged backup: FAIL, partition untouched' % tag, s['reply'][0] == 'FAIL' and 'nothing written' in
@@ -326,6 +348,9 @@ for cname, mb, spc, mbr in (("card_512B_mbr.img", 100, 1, True), ("card_32K_whol
     ok, out = fsck_card()
     check('[%s] delete the last one: "no backup", fsck clean' % tag, s['reply'] == ('OKAY', '') and
           s2['reply'] == ('FAIL', 'no backup on the card') and ok, (s2['reply'], out))
+    if EX:
+        if not os.environ.get("KEEP"): os.remove(c)
+        continue
     # the first engine's layout (files right in MORPHEUS/) becomes BACKUP01
     s = run('backup dtbo_a,vbmeta_a', c)
     to_old_layout(c)
@@ -339,5 +364,6 @@ for cname, mb, spc, mbr in (("card_512B_mbr.img", 100, 1, True), ("card_32K_whol
           f1['dtbo_a.img']['data'] == ORIG['dtbo_a'] and f2 and 'nvram.img' in f2 and ok, (s['reply'], out))
     if not os.environ.get("KEEP"): os.remove(c)
     if mbr and not os.environ.get("KEEP"): os.remove(p2)
-print('backup: %s' % ('all passed' if not fails else '%d FAILED' % fails))
-sys.exit(1 if fails else 0)
+if __name__ == '__main__':
+    print('backup: %s' % ('all passed' if not fails else '%d FAILED' % fails))
+    sys.exit(1 if fails else 0)

@@ -111,6 +111,9 @@ B_ROMN = 0
 if L.MULTI:     # description pointer per item (0 = the fixed text), then the active ROM's name
     B_DESC5, B_ROMN = None, 264 + 8*len(L.ITEMS)
     FRAME = (0x60 + B_ROMN + 8 + 15) & ~15
+    if L.DEV:   # + the new C menu's result (u32 at B_ROMN + 8): 0x100 | boot mode, 0 = not run
+        B_ACT = B_ROMN + 8
+        FRAME = (0x60 + B_ACT + 8 + 15) & ~15
 SOONLD = f"ldr  w9, [x28, #{B_SOON}]" if L.STORAGE else f"mov  w9, #{L.SOON_MASK:#x}"
 # hook sites the SD builder (build/add_sdcard.py) turns into calls: a `nop` after these exact instructions
 HK_PROBE_SIG = (f"str  xzr, [x28, #{B_DESC5}]", "mov  x0, x28", "nop")
@@ -120,6 +123,36 @@ if L.MULTI:
     HK_PROBE_SIG = (f"mov  w1, #{8*len(L.ITEMS)}", "mov  x0, x28", "nop")
     HK_OPEN_SIG = ("mov  x0, x28", "mov  w1, w21", "nop")
     HK_EARLY_SIG = ("add  x28, sp, #0x60", "mov  x0, x28", "nop")
+
+# developer build: the new fastboot screen (storage code, dev.c) gets the screen draw and every LOG event first;
+# the `nop`s become `bl dev_fbs` / `bl dev_fbl` (build/add_sdcard.py); w0 = 1 back = done, the asm draws nothing
+FBS_DEV = FBL_DEV = ""
+HK_FBS_SIG = ("mov  x29, sp", "mov  x9, #0x4642", "nop")
+HK_FBL_SIG = ("stp  x2, x3, [sp, #32]", "mov  x9, #0x464c", "nop")
+if L.DEV:
+    FBS_DEV = """    stp  x29, x30, [sp, #-0x10]!
+    mov  x29, sp
+    mov  x9, #0x4642
+    nop
+    ldp  x29, x30, [sp], #0x10
+    cbz  w0, lbl_fbsa
+    ret
+lbl_fbsa:
+"""
+    FBL_DEV = """    stp  x29, x30, [sp, #-0x30]!
+    mov  x29, sp
+    stp  x0, x1, [sp, #16]
+    stp  x2, x3, [sp, #32]
+    mov  x9, #0x464c
+    nop
+    mov  w9, w0
+    ldp  x0, x1, [sp, #16]
+    ldp  x2, x3, [sp, #32]
+    ldp  x29, x30, [sp], #0x30
+    cbz  w9, lbl_fbla
+    ret
+lbl_fbla:
+"""
 
 def ld(reg, name):   # address of a data label (keystone mis-encodes `adr` to an absolute address)
     a = Dd[name]
@@ -212,6 +245,8 @@ TEXT_LOOP = (TEXT_LK if L.FONT_KIND == 'lk8x16' else TEXT_10x18) % dict(
 # fill(x,y,w,h,ci) leaf, clips right/bottom; box(x,y,w,h,ci) 2 px outline;
 # text(x,y,str,scale,ci,spacing) -> w0 end x, x1 past the NUL; title(); dlist(x0)
 def make_b(G):
+  HDR_TAIL = ("    bl   text\n    ldp  x29, x30, [sp], #0x20\n    mov  x0, x28\n    nop\n" if L.DEV else
+              "    ldp  x29, x30, [sp], #0x20\n    b    text\n")
   return f"""
 fill:
     add  x9, x28, #{B_PAL}
@@ -531,9 +566,7 @@ lbl_hbt:
     mov  w3, #2
     mov  w4, #{L.ITEM}
     mov  w5, #0
-    ldp  x29, x30, [sp], #0x20
-    b    text
-
+{HDR_TAIL}
 // ---------- fastboot screen ----------
 fbs_h1:
     stp  x29, x30, [sp, #-0x10]!
@@ -556,7 +589,7 @@ fbs_h2:
 
 // fbs: draw the fastboot screen; w0 = 1 drawn, 0 no display
 fbs:
-    sub  sp, sp, #{FRAME:#x}
+{FBS_DEV}    sub  sp, sp, #{FRAME:#x}
     stp  x29, x30, [sp]
     mov  x29, sp
     stp  x19, x20, [sp, #16]
@@ -683,7 +716,7 @@ LY = L.FB_LOG_Y0
 def make_c(G):
   return f"""
 fbl:
-    sub  sp, sp, #{FRAME:#x}
+{FBL_DEV}    sub  sp, sp, #{FRAME:#x}
     stp  x29, x30, [sp]
     mov  x29, sp
     stp  x19, x20, [sp, #16]
@@ -892,12 +925,25 @@ def make_a(G):
     ccmp x9, #0, #4, eq
     csel x0, x9, x0, ne
 """
-  EARLY = ""
+  EARLY = CMENU = ""
+  if L.DEV:   # the new C menu ran in the probe hook (dev.c ui_main): act on its result, else the asm menu
+    CMENU = f"""    ldr  w9, [x28, #{B_ACT}]
+    tbz  w9, #8, lbl_cmenu
+    bl   {G['grestore']:#x}
+    and  w8, w9, #0xff
+    b    leave
+lbl_cmenu:
+"""
   if L.MULTI:
     EARLY = "    mov  x0, x28\n    nop\n"
     STORE_PROBE = f"    {ld('x9', 's_items')}\n    str  x9, [x28, #{B_ROMN}]\n" + STORE_PROBE
     STORE_OK += f"""    cmp  w21, #{L.ROMSEL}
     b.eq k_store
+"""
+    if L.DEV:   # every item the storage code runs, one test
+      STORE_OK = f"""    mov  w9, #{L.C_ITEMS:#x}
+    lsr  w9, w9, w21
+    tbnz w9, #0, k_store
 """
     STORE_DESC = f"""    add  x9, x28, w19, uxtw #3
     ldr  x9, [x9, #264]
@@ -935,8 +981,8 @@ show:
     bl   {G['gsetup']:#x}
     cbz  w0, no_disp
     bl   {G['info']:#x}
-{STORE_PROBE}    bl   reason
-    bl   draw_all
+{"" if L.DEV else STORE_PROBE}    bl   reason
+{STORE_PROBE if L.DEV else ""}{CMENU}    bl   draw_all
     mov  w21, #0
     bl   wait_release
     // auto-boot timer: w23 = deadline (ms), w24 = running, w25 = seconds on screen, w26 = 100 ms step
@@ -1168,6 +1214,7 @@ lbl_rr:
     b    lbl_rset
 lbl_hwf:
     add  x0, x9, #4
+    {'b    lbl_rset' if L.FIX22 else ''}
 lbl_crash:
     mov  w9, #1
     str  w9, [x28, #{B_CRASH}]
@@ -1609,6 +1656,10 @@ if L.STORAGE:
         assert img.count(pat) == 1, sig
         return img.index(pat) - LK_OFF + 8
     extra = dict(info=G['info'], hk_early=find_sig(HK_EARLY_SIG), multi=1) if L.MULTI else {}
+    if L.DEV:   # header's last `nop` -> b dev_hdr (resident C: DEVELOPER MODE title, charging "+")
+      extra.update(dev=1, hk_hdr=find_sig(("ldp  x29, x30, [sp], #0x20", "mov  x0, x28", "nop")), dy=L.DY,
+                   i_slotb=L.I_SLOTB, i_off=L.I_OFF, i_devt=L.I_DEVT, i_restb=L.I_RESTB,
+                   hk_fbs=find_sig(HK_FBS_SIG), hk_fbl=find_sig(HK_FBL_SIG))
     json.dump(dict(extra, **{k: G[k] for k in ('fill', 'box', 'text', 'dlist', 'flush', 'header', 'grestore', 'gsetup')},
                    hk_probe=find_sig(HK_PROBE_SIG), hk_open=find_sig(HK_OPEN_SIG), B_SOON=B_SOON, B_DESC5=B_DESC5),
               open(DST + '.syms.json', 'w'), indent=1)

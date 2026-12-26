@@ -1,4 +1,4 @@
-# Preview: several backups on the card (MORPHEUS/BACKUP01, BACKUP02, ...), 2026-12-11. For the user's OK first.
+# Preview: several backups on the card (MORPHEUS/BACKUP01, BACKUP02, ...), 2026-12-11.
 # Builds on design/storage_preview.py (same drawing code, font8, x2 text).
 # Usage: .venv/bin/python -I design/storage_multi_preview.py   -> design/multi_*.png + multi_overview.png
 import os, sys

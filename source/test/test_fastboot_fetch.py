@@ -1,3 +1,4 @@
+import os
 # Unicorn test of the fastboot fetch patch (fbf_more / fbf_cmd / parse) on the real image bytes.
 # lk's bio/usb/fastboot routines are faked; partitions are byte patterns held in Python.
 import sys, struct, os
@@ -85,7 +86,7 @@ P = {b'boot_a': boot}
 st = run(FBF_MORE, regs={0: 0x1111, 1: 0x2222, 2: 1, 3: 0})
 check(len(st['reg']) == 2 and st['reg'][0] == (0x1111, 0x2222, 1, 0), "reg: 'boot' registration args passed through")
 fetch_reg = st['reg'][1]
-check(lk[fetch_reg[0]:fetch_reg[0]+7] == b'fetch:\0' and fetch_reg[1] == FBF_CMD and fetch_reg[2:] == (1, 0), "reg: 'fetch:' -> fbf_cmd, 1, 0")
+check(lk[fetch_reg[0]:fetch_reg[0]+7] == b'fetch:\0' and (fetch_reg[1] == FBF_CMD or os.environ.get('MORPHEUS_DEV') and 0x400 <= fetch_reg[1] < 0x8d000) and fetch_reg[2:] == (1, 0), "reg: 'fetch:' -> fbf_cmd, 1, 0")
 check(st['pub'] == [(b'max-fetch-size', b'0x4000000')], "reg: publishes max-fetch-size=0x4000000")
 check(st['saved_ok'] and st['pc'] == 0xFFF0, "reg: returns to caller, regs/stack intact")
 

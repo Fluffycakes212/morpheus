@@ -1,5 +1,5 @@
 # Preview of the planned "External storage" screens (SD backup / restore), 2026-12-11. Not built yet: for the
-# user's OK first. Uses the same drawing code and layout data as design/morpheus_preview.py (font8, x2 text).
+# Uses the same drawing code and layout data as design/morpheus_preview.py (font8, x2 text).
 # Usage: .venv/bin/python -I design/storage_preview.py   -> design/storage_*.png + storage_overview.png
 import os, sys, types
 from PIL import Image

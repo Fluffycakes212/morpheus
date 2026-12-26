@@ -1,14 +1,15 @@
 # Questions
 [< Back to the main page](../README.md)
 
-## Why can't I install a ROM directly from the phone?
-Because your files are stored inside Android, which hasn't woken up yet. At that point they are still encrypted, so Morpheus can't
-read them.
+## Do I need more than one ROM?
+No. For everyday use, one Android is enough. Back up and Restore are also in Tools > Card (2.2). They save the system, not your apps and photos.
 
-## What about the SD card?
-Morpheus can read the card, but it can't install ROMs from it. The card uses FAT32, which only allows files up to 4 GB, and Morpheus
-would also have to unpack the zip and build a system image of up to 10 GB. SD cards are also slow and wear out faster than the
-phone's internal storage, so there is little point in building it. The PC does this work instead.
+## Do I need a PC?
+For the first install, and as the way back if the bootloader itself breaks. From 2.2 on (X6833B), Morpheus can also install and update ROMs from a
+zip on the SD card. It can't read a zip in Android's internal storage, because that is encrypted until Android starts. On 2.1 the PC installs the ROMs.
+
+## Can I use a big SD card?
+On 2.2 yes, FAT32 and exFAT. On FAT32 a single file can be up to 4 GB. On 2.1 only FAT32.
 
 ## Why not from inside Android?
 It would need root and a special app to write to the other ROM's partitions. That hasn't been built.

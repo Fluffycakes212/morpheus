@@ -30,7 +30,7 @@ def fat_files(path, folder='MORPHEUS'):
                 continue
             long = ''.join(lfn[k] for k in sorted(lfn)).split('\0')[0] if lfn else None; lfn = {}
             cl = struct.unpack_from('<H', d, 20)[0] << 16 | struct.unpack_from('<H', d, 26)[0]
-            out.append(dict(short=d[:11].decode(), long=long, attr=d[11], clus=cl, size=struct.unpack_from('<I', d, 28)[0]))
+            out.append(dict(short=d[:11].decode(), long=long, attr=d[11], clus=cl, size=struct.unpack_from('<I', d, 28)[0], when=(struct.unpack_from('<H', d, 16)[0], struct.unpack_from('<H', d, 22)[0])))   # write date, time
         return out
     c = root
     for comp in folder.split('/'):

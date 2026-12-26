@@ -11,20 +11,18 @@ Project naming:
 - **Morpheus**: the lk boot manager (this spec): boot menu, fastboot screen, External storage (SD backup/restore).
 - **Fenrir**: the patched lk it lives in.
 
-Current state, rules and workflow: `../CLAUDE.md`. lk addresses and the existing patches: `LK_INTERNALS.md`.
+lk addresses and the existing patches: `LK_INTERNALS.md`.
 This file only defines what Morpheus should look like and do.
 
 ## Rules
-See `../CLAUDE.md` (preview + OK before building, emulator before flashing, ask before every flash,
-modify only lk, keep every working v11 feature).
-- **No Matrix references** (user, 2026-12-11): no film themes, quotes or wording in labels, strings,
-  graphics (no "digital rain", no red/blue "pills", no "wake up" / "rabbit hole") or in these docs.
-  Plain, descriptive labels only.
+Preview before building, emulator before flashing, modify only lk, keep every working v11 feature.
+This file describes the 2.1 screens; for 2.2 see `../../docs/menu.md` and the comments at the top of every file in `build/sd/ovl/`.
+- Plain, descriptive labels only.
 
 ## Rendering constraints (decide the design around these)
 - Two font builds (2026-12-11): **10x18** (AOSP `font_10x18`, v15/v16, lk_b) and **font8** (lk's own CP437
   8x16 at 0xa533c, the builder default; `MORPHEUS_FONT=10x18` for the old font; v16-font8, lk_a; same layout, frees the 2,208 B font). **font8 is the
-  main branch** (user, 2026-12-11); new features build on it. Both are drawn with the same rules below.
+  main branch**; new features build on it. Both are drawn with the same rules below.
 - The menu font is AOSP KitKat `font_10x18` (`fonts/font_10x18.h`). It holds **ASCII 32-127 only**:
   no box-drawing, no blocks, no arrows. Draw lines, boxes, bars, dots and the title with **fills**
   (filled rectangles), not glyphs. The lk 8x16 CP437 font at 0xa533c has those glyphs, but don't
@@ -114,12 +112,12 @@ ASCII sketch (the phone draws the frames, bars and title with fills):
    "?V" and no fill when the reading fails. A "+" when charging is not built yet.
 4. **Menu** (v15: same style as the fastboot screen: x2 text, 48 px rows, item name at x 72 + grey
    description at x 560, sections = rule + spaced label, **no dots**), two groups:
-   - **BOOT OPTIONS** (blue): Normal boot, Recovery, Fastboot, Reboot, Power off (user, 2026-12-11).
+   - **BOOT OPTIONS** (blue): Normal boot, Recovery, Fastboot, Reboot, Power off.
    - **EXPERIMENTAL** (red; was MAINTENANCE until v14): Fastboot variables, View last kernel log, Safe boot, Download mode
      (all SOON in v12: greyed, the cursor skips them; they light up as each one is built).
    - **v19 (storage build, `MORPHEUS_STORAGE=1`)**: "External storage" is the first EXPERIMENTAL item. Its
      description is the card's name + size ("SD32G  29.1 GB"), or it is greyed with "none" when no card answers.
-   - Labels are plain technical wording (user, 2026-12-11). "Boot image from PC" was dropped:
+   - Labels are plain technical wording. "Boot image from PC" was dropped:
      use Fastboot + `fastboot boot <img>`.
    - Descriptions: start Android / start recovery / flash over USB / restart the phone / shut down; "soon".
    - **Selected item = full-width bar in its group colour** with white text. Cursor wraps and skips

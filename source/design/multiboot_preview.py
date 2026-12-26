@@ -1,4 +1,4 @@
-# Preview of the planned "Select ROM" (multi-boot) screens, 2026-12-12. Not built yet: for the user's OK first.
+# Preview of the planned "Select ROM" (multi-boot) screens, 2026-12-12.
 # Same drawing code as design/storage_preview.py (font8, x2 text).
 # Usage: .venv/bin/python -I design/multiboot_preview.py   -> design/multiboot_*.png + multiboot_overview.png
 import os, sys, types

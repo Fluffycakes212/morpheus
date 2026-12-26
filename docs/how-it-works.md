@@ -11,7 +11,7 @@ Your phone starts in steps. Morpheus sits in the step before Android, so it can 
 
 - **It is not a ROM and not a recovery.** It is a part of the bootloader (lk).
 - **It works even if Android or the recovery is broken**, because it starts before them.
-- **Press nothing** and your active ROM starts after 10 seconds.
+- **Press nothing** and your active ROM starts after 5 seconds (2.1: 10 seconds).
 
 ## How can one phone hold several ROMs?
 Think of the storage as a house. The split builds extra rooms, and each ROM gets its own.

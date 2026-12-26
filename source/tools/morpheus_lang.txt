@@ -1,0 +1,667 @@
+# Texts of the Morpheus installer. "= English", then fil = Filipino, id = Indonesian, ru = Russian, tr = Turkish. \n = new line.
+# %s, %d ... stay the same and in the same order; spaces at the start and end count. "yes" is typed in every language. Check: test/test_installer_lang.py
+# Russian and Turkish were not checked by a native speaker yet.
+
+# --- menu
+= Show my ROMs
+fil Ipakita ang mga ROM ko
+id Tampilkan ROM saya
+ru Показать мои ROM
+tr ROM'larımı göster
+= Add a ROM
+fil Magdagdag ng ROM
+id Tambah ROM
+ru Добавить ROM
+tr ROM ekle
+= Update a ROM, keep its data
+fil I-update ang ROM, itira ang data nito
+id Perbarui ROM, datanya tetap
+ru Обновить ROM, сохранив данные
+tr ROM'u güncelle, verileri kalsın
+= Switch to another ROM
+fil Lumipat sa ibang ROM
+id Pindah ke ROM lain
+ru Перейти на другую ROM
+tr Başka bir ROM'a geç
+= Erase the data of a ROM
+fil Burahin ang data ng isang ROM
+id Hapus data sebuah ROM
+ru Стереть данные ROM
+tr Bir ROM'un verilerini sil
+= Restart the phone
+fil I-restart ang phone
+id Mulai ulang HP
+ru Перезагрузить телефон
+tr Telefonu yeniden başlat
+= Test this PC again
+fil Suriin ulit ang PC na ito
+id Periksa PC ini lagi
+ru Проверить этот ПК ещё раз
+tr Bu bilgisayarı yeniden denetle
+= MORPHEUS multi-boot menu
+fil Multi-boot menu ng MORPHEUS
+id Menu multi-boot MORPHEUS
+ru Меню MORPHEUS multi-boot
+tr MORPHEUS multi-boot menüsü
+= \nMENU
+fil \nMENU
+id \nMENU
+ru \nМЕНЮ
+tr \nMENÜ
+= Exit
+fil Lumabas
+id Keluar
+ru Выход
+tr Çıkış
+= Choose: 
+fil Pumili: 
+id Pilih: 
+ru Выберите: 
+tr Seçin: 
+= Number, or Enter to go back: 
+fil Numero, o Enter para bumalik: 
+id Nomor, atau Enter untuk kembali: 
+ru Номер или Enter, чтобы вернуться: 
+tr Numara ya da geri dönmek için Enter: 
+= Type a number from 0 to %d.
+fil Mag-type ng numero mula 0 hanggang %d.
+id Ketik nomor dari 0 sampai %d.
+ru Введите число от 0 до %d.
+tr 0 ile %d arasında bir sayı yazın.
+= Type "yes" to go on: 
+fil I-type ang "yes" para magpatuloy: 
+id Ketik "yes" untuk melanjutkan: 
+ru Введите "yes", чтобы продолжить: 
+tr Devam etmek için "yes" yazın: 
+= Drag the ROM zip into this window (or type its path) and press Enter: 
+fil I-drag ang ROM zip sa window na ito (o i-type ang path nito) at pindutin ang Enter: 
+id Seret zip ROM ke jendela ini (atau ketik lokasinya) lalu tekan Enter: 
+ru Перетащите zip с ROM в это окно (или введите путь) и нажмите Enter: 
+tr ROM zip dosyasını bu pencereye sürükleyin (ya da yolunu yazın) ve Enter'a basın: 
+= active
+fil ginagamit
+id aktif
+ru активна
+tr etkin
+= ready
+fil handa
+id siap
+ru готова
+tr hazır
+= empty
+fil bakante
+id kosong
+ru пусто
+tr boş
+= incomplete
+fil kulang
+id tak lengkap
+ru неполная
+tr eksik
+= nothing
+fil wala
+id tidak ada
+ru ничего
+tr hiçbiri
+
+# --- test of the PC
+= \nTesting this PC
+fil \nSinusuri ang PC na ito
+id \nMemeriksa PC ini
+ru \nПроверка этого ПК
+tr \nBu bilgisayar denetleniyor
+= Everything this PC needs is ready.
+fil Handa na ang lahat ng kailangan ng PC na ito.
+id Semua yang dibutuhkan PC ini sudah siap.
+ru Всё нужное на этом ПК готово.
+tr Bu bilgisayarın ihtiyaç duyduğu her şey hazır.
+= This PC is not ready yet, see FAIL above. Check the internet connection and try again.
+fil Hindi pa handa ang PC na ito, tingnan ang FAIL sa itaas. Suriin ang internet at subukan ulit.
+id PC ini belum siap, lihat FAIL di atas. Periksa koneksi internet lalu coba lagi.
+ru Этот ПК ещё не готов, см. FAIL выше. Проверьте интернет и попробуйте снова.
+tr Bu bilgisayar henüz hazır değil, yukarıdaki FAIL satırına bakın. İnternet bağlantısını denetleyip yeniden deneyin.
+= using fastboot: %s
+fil gamit na fastboot: %s
+id memakai fastboot: %s
+ru используется fastboot: %s
+tr kullanılan fastboot: %s
+= fastboot
+fil fastboot
+id fastboot
+ru программа fastboot
+tr fastboot
+= USB access
+fil access sa USB
+id akses USB
+ru доступ к USB
+tr USB erişimi
+= .zst ROM files
+fil mga .zst na ROM file
+id file ROM .zst
+ru файлы ROM .zst
+tr .zst ROM dosyaları
+= %s: missing or too old, downloading (about %s)
+fil %s: wala o luma na, dina-download (mga %s)
+id %s: tidak ada atau terlalu lama, mengunduh (sekitar %s)
+ru %s: нет или устарело, загрузка (около %s)
+tr %s: yok ya da çok eski, indiriliyor (yaklaşık %s)
+= still does not work after the download
+fil hindi pa rin gumagana pagkatapos ng download
+id tetap tidak berfungsi setelah diunduh
+ru не работает и после загрузки
+tr indirmeden sonra da çalışmıyor
+= %s: set up
+fil %s: naihanda na
+id %s: sudah disiapkan
+ru %s: настроено
+tr %s: kuruldu
+= no %s package for this Python / system
+fil walang %s package para sa Python / system na ito
+id tidak ada paket %s untuk Python / sistem ini
+ru нет пакета %s для этого Python / этой системы
+tr bu Python / sistem için %s paketi yok
+= %s: the download is damaged
+fil %s: sira ang na-download
+id %s: hasil unduhan rusak
+ru %s: загруженный файл повреждён
+tr %s: indirilen dosya bozuk
+= free space on this disk: %d GB
+fil bakanteng espasyo sa disk na ito: %d GB
+id ruang kosong di disk ini: %d GB
+ru свободно на этом диске: %d GB
+tr bu diskteki boş alan: %d GB
+= free space on this disk: %d GB (up to 21 GB may be needed on the disk with the ROM zip)
+fil bakanteng espasyo sa disk na ito: %d GB (hanggang 21 GB ang maaaring kailanganin sa disk na may ROM zip)
+id ruang kosong di disk ini: %d GB (di disk tempat zip ROM bisa perlu sampai 21 GB)
+ru свободно на этом диске: %d GB (на диске с zip может понадобиться до 21 GB)
+tr bu diskteki boş alan: %d GB (ROM zip dosyasının olduğu diskte 21 GB'a kadar yer gerekebilir)
+
+# --- phone
+= \nPhone: %s, slot %s
+fil \nPhone: %s, slot %s
+id \nHP: %s, slot %s
+ru \nТелефон: %s, слот %s
+tr \nTelefon: %s, slot %s
+=   The storage is not split yet. On the phone: ROMs > Add a ROM (2.1: Select ROM > ROM storage > Split storage).\n  THE SPLIT ERASES ALL APPS, PHOTOS AND FILES ON MAIN. Back up to a PC first.
+fil   Hindi pa nahahati ang storage. Sa phone: Mga ROM > Magdagdag ng ROM (2.1: Select ROM > ROM storage > Split storage).\n  BUBURAHIN NG PAGHATI ANG LAHAT NG APP, LITRATO AT FILE SA MAIN. Mag-backup muna sa PC.
+id   Penyimpanan belum dibagi. Di HP: ROM > Tambah ROM (2.1: Select ROM > ROM storage > Split storage).\n  PEMBAGIAN MENGHAPUS SEMUA APLIKASI, FOTO DAN FILE DI MAIN. Cadangkan dulu ke PC.
+ru   Память ещё не разделена. На телефоне: ROMs > Добавить ROM (2.1: Select ROM > ROM storage > Split storage).\n  РАЗДЕЛЕНИЕ СОТРЁТ ВСЕ ПРИЛОЖЕНИЯ, ФОТО И ФАЙЛЫ НА MAIN. Сначала сохраните их на ПК.
+tr   Depolama henüz bölünmedi. Telefonda: ROM'lar > ROM ekle (2.1: Select ROM > ROM storage > Split storage).\n  BÖLME, MAIN'DEKİ TÜM UYGULAMA, FOTOĞRAF VE DOSYALARI SİLER. Önce bilgisayara yedekleyin.
+=   Slot %s is active: multi-boot works from slot a only (see the slot b note in the guide).
+fil   Slot %s ang ginagamit: sa slot a lang gumagana ang multi-boot (tingnan ang tala tungkol sa slot b sa guide).
+id   Slot %s sedang aktif: multi-boot hanya bekerja dari slot a (lihat catatan slot b di panduan).
+ru   Активен слот %s: multi-boot работает только со слота a (см. заметку о слоте b в руководстве).
+tr   Slot %s etkin: multi-boot yalnızca slot a'dan çalışır (kılavuzdaki slot b notuna bakın).
+= no phone found.\n  - Choose Fastboot in the Morpheus menu on the phone and connect the USB cable\n  - Try another cable or USB port
+fil walang nakitang phone.\n  - Piliin ang Fastboot sa Morpheus menu ng phone at ikabit ang USB cable\n  - Subukan ang ibang cable o USB port
+id HP tidak ditemukan.\n  - Pilih Fastboot di menu Morpheus pada HP lalu sambungkan kabel USB\n  - Coba kabel atau port USB lain
+ru телефон не найден.\n  - Выберите Fastboot в меню Morpheus на телефоне и подключите USB-кабель\n  - Попробуйте другой кабель или порт USB
+tr telefon bulunamadı.\n  - Telefondaki Morpheus menüsünde Fastboot'u seçin ve USB kablosunu bağlayın\n  - Başka bir kablo ya da USB girişi deneyin
+= no phone found.\n  - Choose Fastboot in the Morpheus menu on the phone and connect the USB cable\n  - Try another cable or USB port\n  - Install the Google USB driver, then Device Manager > the phone > Update driver >\n    "Android Bootloader Interface"
+fil walang nakitang phone.\n  - Piliin ang Fastboot sa Morpheus menu ng phone at ikabit ang USB cable\n  - Subukan ang ibang cable o USB port\n  - I-install ang Google USB driver, saka Device Manager > ang phone > Update driver >\n    "Android Bootloader Interface"
+id HP tidak ditemukan.\n  - Pilih Fastboot di menu Morpheus pada HP lalu sambungkan kabel USB\n  - Coba kabel atau port USB lain\n  - Pasang Google USB driver, lalu Device Manager > HP itu > Update driver >\n    "Android Bootloader Interface"
+ru телефон не найден.\n  - Выберите Fastboot в меню Morpheus на телефоне и подключите USB-кабель\n  - Попробуйте другой кабель или порт USB\n  - Установите Google USB driver, затем Диспетчер устройств > телефон > Обновить драйвер >\n    "Android Bootloader Interface"
+tr telefon bulunamadı.\n  - Telefondaki Morpheus menüsünde Fastboot'u seçin ve USB kablosunu bağlayın\n  - Başka bir kablo ya da USB girişi deneyin\n  - Google USB driver'ı kurun, sonra Aygıt Yöneticisi > telefon > Sürücüyü güncelleştir >\n    "Android Bootloader Interface"
+= Linux does not allow USB access to the phone. Ubuntu / Debian:\n  sudo apt install android-sdk-platform-tools-common\n  then unplug the phone and connect it again
+fil hindi pinapayagan ng Linux ang USB access sa phone. Ubuntu / Debian:\n  sudo apt install android-sdk-platform-tools-common\n  saka bunutin ang phone at ikabit ulit
+id Linux tidak mengizinkan akses USB ke HP. Ubuntu / Debian:\n  sudo apt install android-sdk-platform-tools-common\n  lalu cabut HP dan sambungkan lagi
+ru Linux не даёт доступ к телефону по USB. Ubuntu / Debian:\n  sudo apt install android-sdk-platform-tools-common\n  затем отключите телефон и подключите снова
+tr Linux telefona USB erişimine izin vermiyor. Ubuntu / Debian:\n  sudo apt install android-sdk-platform-tools-common\n  sonra telefonu çıkarıp yeniden bağlayın
+= more than one phone is connected: leave only one
+fil higit sa isang phone ang nakakabit: mag-iwan ng isa lang
+id lebih dari satu HP tersambung: sisakan satu saja
+ru подключено несколько телефонов: оставьте один
+tr birden fazla telefon bağlı: yalnızca birini bırakın
+= connect one phone in fastboot mode (found %d)
+fil magkabit ng isang phone na nasa fastboot mode (nakita: %d)
+id sambungkan satu HP dalam mode fastboot (ditemukan %d)
+ru подключите один телефон в режиме fastboot (найдено: %d)
+tr fastboot modunda tek bir telefon bağlayın (bulunan: %d)
+= this phone is not supported: only %s
+fil hindi suportado ang phone na ito: %s lang
+id HP ini tidak didukung: hanya %s
+ru этот телефон не поддерживается: только %s
+tr bu telefon desteklenmiyor: yalnızca %s
+= this phone is not supported (%s): only %s
+fil hindi suportado ang phone na ito (%s): %s lang
+id HP ini tidak didukung (%s): hanya %s
+ru этот телефон не поддерживается (%s): только %s
+tr bu telefon desteklenmiyor (%s): yalnızca %s
+= this phone has no Morpheus 2.0 or newer
+fil walang Morpheus 2.0 o mas bago ang phone na ito
+id HP ini tidak punya Morpheus 2.0 atau lebih baru
+ru на этом телефоне нет Morpheus 2.0 или новее
+tr bu telefonda Morpheus 2.0 veya daha yenisi yok
+= this Morpheus has no multi-boot (2.0 or newer is needed)
+fil walang multi-boot ang Morpheus na ito (kailangan ang 2.0 o mas bago)
+id Morpheus ini tidak punya multi-boot (perlu 2.0 atau lebih baru)
+ru в этой версии Morpheus нет multi-boot (нужна 2.0 или новее)
+tr bu Morpheus'ta multi-boot yok (2.0 veya daha yenisi gerekli)
+= the phone refused "oem rom list": %s\n  Nothing was changed. Send this message to the Morpheus developer.
+fil tinanggihan ng phone ang "oem rom list": %s\n  Walang nabago. Ipadala ang mensaheng ito sa gumawa ng Morpheus.
+id HP menolak "oem rom list": %s\n  Tidak ada yang diubah. Kirim pesan ini ke pengembang Morpheus.
+ru телефон отклонил "oem rom list": %s\n  Ничего не изменено. Отправьте это сообщение разработчику Morpheus.
+tr telefon "oem rom list" komutunu reddetti: %s\n  Hiçbir şey değişmedi. Bu iletiyi Morpheus geliştiricisine gönderin.
+= the partition table needs a repair: restart the phone once
+fil kailangang ayusin ang partition table: i-restart muna ang phone
+id tabel partisi perlu diperbaiki: mulai ulang HP sekali
+ru таблицу разделов нужно исправить: перезагрузите телефон один раз
+tr bölüm tablosunun onarılması gerekiyor: telefonu bir kez yeniden başlatın
+= this only works from slot a. Nothing was changed
+fil sa slot a lang ito gumagana. Walang nabago
+id ini hanya bisa dari slot a. Tidak ada yang diubah
+ru это работает только со слота a. Ничего не изменено
+tr bu yalnızca slot a'dan çalışır. Hiçbir şey değişmedi
+= the phone must run from slot a
+fil kailangang nasa slot a ang phone
+id HP harus berjalan dari slot a
+ru телефон должен работать со слота a
+tr telefon slot a'dan çalışıyor olmalı
+
+# --- choosing a ROM
+= Install into which ROM? What is in it will be ERASED.
+fil Saang ROM i-install? MABUBURA ang laman nito.
+id Pasang ke ROM mana? Isinya akan DIHAPUS.
+ru В какую ROM установить? Её содержимое будет СТЁРТО.
+tr Hangi ROM'a kurulsun? İçindekiler SİLİNECEK.
+= there is no ROM to install into (the active ROM and Main can not be used)
+fil walang ROM na mapag-i-install-an (hindi puwede ang ginagamit na ROM at ang Main)
+id tidak ada ROM untuk dipasangi (ROM yang aktif dan Main tidak bisa dipakai)
+ru некуда устанавливать (активную ROM и Main использовать нельзя)
+tr kurulum yapılacak ROM yok (etkin ROM ve Main kullanılamaz)
+= \nThe zip must be a newer version of the SAME ROM. Back up your files first. Not tested on a real phone yet.
+fil \nDapat mas bagong version ng PAREHONG ROM ang zip. I-backup muna ang mga file mo. Hindi pa ito nasubukan sa totoong phone.
+id \nZip harus versi lebih baru dari ROM yang SAMA. Cadangkan dulu file Anda. Belum diuji di HP sungguhan.
+ru \nZip должен быть более новой версией ТОЙ ЖЕ ROM. Сначала сохраните свои файлы. На настоящем телефоне ещё не проверено.
+tr \nZip, AYNI ROM'un daha yeni bir sürümü olmalı. Önce dosyalarınızı yedekleyin. Gerçek bir telefonda henüz denenmedi.
+= Update which ROM?
+fil Aling ROM ang ia-update?
+id Perbarui ROM yang mana?
+ru Какую ROM обновить?
+tr Hangi ROM güncellensin?
+= no ROM can be updated now (Main must be active, an extra ROM must not be)
+fil walang ROM na maa-update ngayon (dapat ginagamit ang Main; ang dagdag na ROM, dapat hindi)
+id tidak ada ROM yang bisa diperbarui sekarang (Main harus aktif, ROM tambahan tidak boleh aktif)
+ru сейчас нельзя обновить ни одну ROM (Main должна быть активна, дополнительная ROM - нет)
+tr şu anda güncellenebilecek ROM yok (Main etkin olmalı, ek ROM etkin olmamalı)
+= Switch to which ROM?
+fil Saang ROM lilipat?
+id Pindah ke ROM mana?
+ru На какую ROM перейти?
+tr Hangi ROM'a geçilsin?
+= there is no other installed ROM
+fil walang ibang naka-install na ROM
+id tidak ada ROM lain yang terpasang
+ru других установленных ROM нет
+tr kurulu başka ROM yok
+= Erase the data of which ROM?
+fil Data ng aling ROM ang buburahin?
+id Hapus data ROM yang mana?
+ru Данные какой ROM стереть?
+tr Hangi ROM'un verileri silinsin?
+= no ROM can be erased now (not Main, not the active one)
+fil walang ROM na mabubura ngayon (hindi puwede ang Main at ang ginagamit)
+id tidak ada ROM yang bisa dihapus sekarang (Main dan yang aktif tidak bisa)
+ru сейчас нельзя стереть ни одну ROM (ни Main, ни активную)
+tr şu anda silinebilecek ROM yok (Main ve etkin ROM silinemez)
+= "%s" is not in the list
+fil wala sa listahan ang "%s"
+id "%s" tidak ada di daftar
+ru "%s" нет в списке
+tr "%s" listede yok
+= file not found: %s
+fil hindi nakita ang file: %s
+id file tidak ditemukan: %s
+ru файл не найден: %s
+tr dosya bulunamadı: %s
+= this is not a zip file: %s
+fil hindi ito zip file: %s
+id ini bukan file zip: %s
+ru это не zip-файл: %s
+tr bu bir zip dosyası değil: %s
+= The phone will restart into %s. Nothing is erased.
+fil Magre-restart ang phone papunta sa %s. Walang mabubura.
+id HP akan mulai ulang ke %s. Tidak ada yang dihapus.
+ru Телефон перезагрузится в %s. Ничего не будет стёрто.
+tr Telefon yeniden başlayıp %s açılacak. Hiçbir şey silinmez.
+= ALL apps, photos and files of %s will be ERASED. The ROM itself stays.
+fil MABUBURA ang LAHAT ng app, litrato at file ng %s. Mananatili ang ROM mismo.
+id SEMUA aplikasi, foto dan file %s akan DIHAPUS. ROM-nya sendiri tetap ada.
+ru ВСЕ приложения, фото и файлы %s будут СТЁРТЫ. Сама ROM останется.
+tr TÜM uygulama, fotoğraf ve dosyalar SİLİNECEK: %s. ROM'un kendisi kalır.
+= \nSTOPPED: %s
+fil \nHUMINTO: %s
+id \nBERHENTI: %s
+ru \nОСТАНОВЛЕНО: %s
+tr \nDURDURULDU: %s
+= STOPPED: %s
+fil HUMINTO: %s
+id BERHENTI: %s
+ru ОСТАНОВЛЕНО: %s
+tr DURDURULDU: %s
+
+# --- installing: before anything is written
+= there is no ROM %d on the phone: make it in Morpheus (ROMs > Add a ROM)
+fil walang ROM %d sa phone: gawin ito sa Morpheus (Mga ROM > Magdagdag ng ROM)
+id tidak ada ROM %d di HP: buat di Morpheus (ROM > Tambah ROM)
+ru на телефоне нет ROM %d: создайте её в Morpheus (ROMs > Добавить ROM)
+tr telefonda ROM %d yok: Morpheus'ta oluşturun (ROM'lar > ROM ekle)
+= Main must be the active ROM: choose it in Morpheus (ROMs) first
+fil dapat Main ang ginagamit na ROM: piliin muna ito sa Morpheus (Mga ROM)
+id Main harus menjadi ROM aktif: pilih dulu di Morpheus (ROM)
+ru активной должна быть Main: сначала выберите её в Morpheus (ROMs)
+tr etkin ROM Main olmalı: önce Morpheus'ta seçin (ROM'lar)
+= ROM %d is active: switch to another ROM first
+fil ginagamit ang ROM %d: lumipat muna sa ibang ROM
+id ROM %d sedang aktif: pindah dulu ke ROM lain
+ru ROM %d активна: сначала перейдите на другую ROM
+tr ROM %d etkin: önce başka bir ROM'a geçin
+= ROM %d has missing partitions
+fil may kulang na partition ang ROM %d
+id ROM %d kekurangan partisi
+ru в ROM %d не хватает разделов
+tr ROM %d için eksik bölümler var
+= Main can only be updated: add --keep-data
+fil update lang ang puwede sa Main: idagdag ang --keep-data
+id Main hanya bisa diperbarui: tambahkan --keep-data
+ru Main можно только обновить: добавьте --keep-data
+tr Main yalnızca güncellenebilir: --keep-data ekleyin
+= the super size of the phone (%.2f GB) does not match ROM %d (%s)
+fil hindi tugma ang laki ng super ng phone (%.2f GB) sa ROM %d (%s)
+id ukuran super HP (%.2f GB) tidak cocok dengan ROM %d (%s)
+ru размер super телефона (%.2f GB) не совпадает с ROM %d (%s)
+tr telefonun super boyutu (%.2f GB) ROM %d ile uyuşmuyor (%s)
+= no size listed
+fil walang nakalistang laki
+id ukuran tidak tercantum
+ru размер не указан
+tr boyut belirtilmemiş
+= the %s super size is read from the phone: connect it in fastboot and leave out --prepare-only
+fil binabasa sa phone ang laki ng super ng %s: ikabit ito sa fastboot at alisin ang --prepare-only
+id ukuran super %s dibaca dari HP: sambungkan dalam fastboot dan jangan pakai --prepare-only
+ru размер super для %s читается с телефона: подключите его в fastboot и уберите --prepare-only
+tr %s için super boyutu telefondan okunur: telefonu fastboot'ta bağlayın ve --prepare-only kullanmayın
+= the USB reader (fbfetch.py) does not work on this PC: %s\nInstall its packages: pip install pyusb libusb-package
+fil hindi gumagana ang USB reader (fbfetch.py) sa PC na ito: %s\nI-install ang mga package nito: pip install pyusb libusb-package
+id pembaca USB (fbfetch.py) tidak berfungsi di PC ini: %s\nPasang paketnya: pip install pyusb libusb-package
+ru чтение по USB (fbfetch.py) не работает на этом ПК: %s\nУстановите пакеты: pip install pyusb libusb-package
+tr USB okuyucu (fbfetch.py) bu bilgisayarda çalışmıyor: %s\nPaketlerini kurun: pip install pyusb libusb-package
+= fastboot was not found: install the Android platform-tools and add their folder to PATH
+fil hindi nakita ang fastboot: i-install ang Android platform-tools at idagdag ang folder nito sa PATH
+id fastboot tidak ditemukan: pasang Android platform-tools dan tambahkan foldernya ke PATH
+ru fastboot не найден: установите Android platform-tools и добавьте их папку в PATH
+tr fastboot bulunamadı: Android platform-tools'u kurun ve klasörünü PATH'e ekleyin
+= install the program "zstd" or the Python package "zstandard" first
+fil i-install muna ang program na "zstd" o ang Python package na "zstandard"
+id pasang dulu program "zstd" atau paket Python "zstandard"
+ru сначала установите программу "zstd" или пакет Python "zstandard"
+tr önce "zstd" programını ya da "zstandard" Python paketini kurun
+= fastboot %s failed
+fil pumalya ang fastboot %s
+id fastboot %s gagal
+ru ошибка команды fastboot %s
+tr fastboot %s başarısız oldu
+= fastboot %s failed: %s
+fil pumalya ang fastboot %s: %s
+id fastboot %s gagal: %s
+ru ошибка команды fastboot %s: %s
+tr fastboot %s başarısız oldu: %s
+= reading %s failed: %s
+fil hindi nabasa ang %s: %s
+id gagal membaca %s: %s
+ru не удалось прочитать %s: %s
+tr %s okunamadı: %s
+= NOTE: little free space on this disk, up to 21 GB may be needed
+fil PAALALA: kaunti ang bakanteng espasyo sa disk na ito, hanggang 21 GB ang maaaring kailanganin
+id CATATAN: ruang kosong di disk ini sedikit, bisa perlu sampai 21 GB
+ru ВНИМАНИЕ: на этом диске мало места, может понадобиться до 21 GB
+tr NOT: bu diskte az yer var, 21 GB'a kadar gerekebilir
+
+# --- installing: the zip
+= unpacking payload.bin ...
+fil ina-unpack ang payload.bin ...
+id membongkar payload.bin ...
+ru распаковка payload.bin ...
+tr payload.bin açılıyor ...
+=   unpacking %-16s %8.1f MB
+fil   ina-unpack %-16s %8.1f MB
+id   membongkar %-16s %8.1f MB
+ru   распаковка %-16s %8.1f MB
+tr   açılıyor %-16s %8.1f MB
+=   unpacked %-16s %8.1f MB
+fil   na-unpack %-16s %8.1f MB
+id   dibongkar %-16s %8.1f MB
+ru   распаковано %-16s %8.1f MB
+tr   açıldı %-16s %8.1f MB
+=   building super.img
+fil   binubuo ang super.img
+id   membuat super.img
+ru   создаётся super.img
+tr   super.img oluşturuluyor
+=   copied from the running ROM: %s
+fil   kinopya mula sa ginagamit na ROM: %s
+id   disalin dari ROM yang berjalan: %s
+ru   скопировано из работающей ROM: %s
+tr   çalışan ROM'dan kopyalandı: %s
+= Images are in %s
+fil Nasa %s ang mga image
+id Image ada di %s
+ru Образы находятся в %s
+tr İmajların yeri: %s
+= \nUsed: %s
+fil \nGagamitin: %s
+id \nDipakai: %s
+ru \nИспользуется: %s
+tr \nKullanılan: %s
+= Skipped: %s
+fil Nilaktawan: %s
+id Dilewati: %s
+ru Пропущено: %s
+tr Atlanan: %s
+= \nNot in the zip, Main keeps its own: %s
+fil \nWala sa zip, mananatili ang sa Main: %s
+id \nTidak ada di zip, Main tetap memakai miliknya: %s
+ru \nНет в zip, у Main останутся свои: %s
+tr \nZip'te yok, Main kendininkini kullanır: %s
+= \nNot in the zip, the copy of the running ROM will be used: %s
+fil \nWala sa zip, gagamitin ang kopya ng ginagamit na ROM: %s
+id \nTidak ada di zip, salinan dari ROM yang berjalan akan dipakai: %s
+ru \nНет в zip, будет взята копия из работающей ROM: %s
+tr \nZip'te yok, çalışan ROM'un kopyası kullanılacak: %s
+= NOTE: the zip does not say which phone it is for. Make sure it is an %s ROM.
+fil PAALALA: hindi sinasabi ng zip kung para saang phone ito. Siguruhing pang-%s ang ROM.
+id CATATAN: zip tidak menyebut untuk HP apa. Pastikan ini ROM untuk %s.
+ru ВНИМАНИЕ: в zip не указано, для какого он телефона. Убедитесь, что это ROM для %s.
+tr NOT: zip hangi telefon için olduğunu belirtmiyor. Bunun bir %s ROM'u olduğundan emin olun.
+= NOTE: this super.img was read from a phone in the middle of an update. Such a ROM may not start.
+fil PAALALA: binasa ang super.img na ito sa phone na nasa gitna ng update. Baka hindi mag-start ang ganitong ROM.
+id CATATAN: super.img ini dibaca dari HP yang sedang di tengah pembaruan. ROM seperti ini mungkin tidak bisa mulai.
+ru ВНИМАНИЕ: этот super.img снят с телефона во время обновления. Такая ROM может не запуститься.
+tr NOT: bu super.img, güncellemenin ortasındaki bir telefondan okunmuş. Böyle bir ROM açılmayabilir.
+= this ROM is for %s, not for the %s
+fil para sa %s ang ROM na ito, hindi para sa %s
+id ROM ini untuk %s, bukan untuk %s
+ru эта ROM для %s, а не для %s
+tr bu ROM %s için, %s için değil
+= this is an incremental update, not a full ROM
+fil incremental update ito, hindi buong ROM
+id ini pembaruan inkremental, bukan ROM lengkap
+ru это частичное обновление, а не полная ROM
+tr bu artımlı bir güncelleme, tam bir ROM değil
+= the ROM zip has no %s
+fil walang %s ang ROM zip
+id zip ROM tidak berisi %s
+ru в zip с ROM нет %s
+tr ROM zip dosyasında %s yok
+= %s: the zip is damaged
+fil %s: sira ang zip
+id %s: zip rusak
+ru %s: zip повреждён
+tr %s: zip bozuk
+= %s: the zip is damaged (checksum)
+fil %s: sira ang zip (checksum)
+id %s: zip rusak (checksum)
+ru %s: zip повреждён (контрольная сумма)
+tr %s: zip bozuk (sağlama)
+= %s: checksum of the unpacked image is wrong
+fil %s: mali ang checksum ng na-unpack na image
+id %s: checksum image hasil bongkar salah
+ru %s: неверная контрольная сумма распакованного образа
+tr %s: açılan imajın sağlaması yanlış
+= no payload.bin and no super.img in this zip: this kind of ROM zip is not supported
+fil walang payload.bin at super.img sa zip na ito: hindi suportado ang ganitong ROM zip
+id tidak ada payload.bin maupun super.img di zip ini: jenis zip ROM ini tidak didukung
+ru в этом zip нет ни payload.bin, ни super.img: такой вид zip не поддерживается
+tr bu zip'te payload.bin de super.img de yok: bu tür ROM zip desteklenmiyor
+= payload.bin: not a version 2 payload
+fil payload.bin: hindi version 2 payload
+id payload.bin: bukan payload versi 2
+ru payload.bin: это не payload версии 2
+tr payload.bin: sürüm 2 payload değil
+= payload.bin: unknown field type %d
+fil payload.bin: hindi kilalang uri ng field %d
+id payload.bin: jenis field %d tidak dikenal
+ru payload.bin: неизвестный тип поля %d
+tr payload.bin: bilinmeyen alan türü %d
+= payload.bin names no dynamic partitions
+fil walang nakasulat na dynamic partition sa payload.bin
+id payload.bin tidak menyebut partisi dinamis
+ru в payload.bin не указаны динамические разделы
+tr payload.bin dinamik bölüm belirtmiyor
+= payload.bin: missing %s
+fil payload.bin: kulang ang %s
+id payload.bin: tidak ada %s
+ru payload.bin: отсутствует %s
+tr payload.bin: eksik %s
+= super metadata too big
+fil sobrang laki ng metadata ng super
+id metadata super terlalu besar
+ru метаданные super слишком велики
+tr super üst verisi çok büyük
+= super.img: not a super image
+fil super.img: hindi super image
+id super.img: bukan image super
+ru super.img: это не образ super
+tr super.img: super imajı değil
+= super.img: metadata damaged
+fil super.img: sira ang metadata
+id super.img: metadata rusak
+ru super.img: метаданные повреждены
+tr super.img: üst veri bozuk
+= super.img is still in the sparse format
+fil nasa sparse format pa ang super.img
+id super.img masih dalam format sparse
+ru super.img всё ещё в формате sparse
+tr super.img hâlâ sparse biçiminde
+= super.img is too big for this phone
+fil sobrang laki ng super.img para sa phone na ito
+id super.img terlalu besar untuk HP ini
+ru super.img слишком велик для этого телефона
+tr super.img bu telefon için çok büyük
+= super.img has no system for slot a
+fil walang system para sa slot a ang super.img
+id super.img tidak punya system untuk slot a
+ru в super.img нет system для слота a
+tr super.img içinde slot a için system yok
+= the ROM needs a super partition of %.1f GB, the phone has %.1f GB
+fil kailangan ng ROM ang super partition na %.1f GB, %.1f GB ang nasa phone
+id ROM perlu partisi super %.1f GB, HP punya %.1f GB
+ru ROM нужен раздел super %.1f GB, в телефоне %.1f GB
+tr ROM %.1f GB super bölümü istiyor, telefonda %.1f GB var
+= group %s: images are bigger than the ROM allows
+fil group %s: mas malaki ang mga image kaysa pinapayagan ng ROM
+id grup %s: image lebih besar dari yang diizinkan ROM
+ru группа %s: образы больше, чем разрешает ROM
+tr %s grubu: imajlar ROM'un izin verdiğinden büyük
+= %s: unknown sparse image version
+fil %s: hindi kilalang version ng sparse image
+id %s: versi image sparse tidak dikenal
+ru %s: неизвестная версия образа sparse
+tr %s: bilinmeyen sparse imaj sürümü
+= %s: the sparse image ends too early
+fil %s: naputol ang sparse image
+id %s: image sparse terpotong
+ru %s: образ sparse обрывается
+tr %s: sparse imajı erken bitiyor
+= %s: damaged sparse image
+fil %s: sirang sparse image
+id %s: image sparse rusak
+ru %s: повреждённый образ sparse
+tr %s: bozuk sparse imajı
+= %s: damaged sparse image (chunk type %#x)
+fil %s: sirang sparse image (uri ng chunk %#x)
+id %s: image sparse rusak (jenis chunk %#x)
+ru %s: повреждённый образ sparse (тип блока %#x)
+tr %s: bozuk sparse imajı (parça türü %#x)
+= %s: damaged sparse image (%d of %d blocks)
+fil %s: sirang sparse image (%d sa %d block)
+id %s: image sparse rusak (%d dari %d blok)
+ru %s: повреждённый образ sparse (%d из %d блоков)
+tr %s: bozuk sparse imajı (%d / %d blok)
+= %s.img is neither an erofs nor an ext4 image
+fil hindi erofs o ext4 image ang %s.img
+id %s.img bukan image erofs maupun ext4
+ru %s.img - это не образ erofs и не ext4
+tr %s.img ne erofs ne de ext4 imajı
+= %s.img does not look like a %s image
+fil ang %s.img ay hindi mukhang %s image
+id %s.img tidak terlihat seperti image %s
+ru %s.img не похож на образ %s
+tr %s.img bir %s imajına benzemiyor
+= %s.img is too big
+fil sobrang laki ng %s.img
+id %s.img terlalu besar
+ru %s.img слишком велик
+tr %s.img çok büyük
+
+# --- installing: writing
+= \nWARNING: this ROM was made for other firmware than the phone has: %s.\nThe phone keeps its own. The ROM may not start, or have no signal / sound / Bluetooth.
+fil \nBABALA: ginawa ang ROM na ito para sa ibang firmware kaysa nasa phone: %s.\nMananatili ang sa phone. Baka hindi mag-start ang ROM, o walang signal / tunog / Bluetooth.
+id \nPERINGATAN: ROM ini dibuat untuk firmware yang berbeda dari milik HP: %s.\nHP tetap memakai miliknya. ROM mungkin tidak bisa mulai, atau tanpa sinyal / suara / Bluetooth.
+ru \nВНИМАНИЕ: эта ROM сделана для другой прошивки чипов, чем в телефоне: %s.\nВ телефоне останется своя. ROM может не запуститься или остаться без связи / звука / Bluetooth.
+tr \nUYARI: bu ROM, telefondakinden farklı bir aygıt yazılımı için yapılmış: %s.\nTelefon kendininkini korur. ROM açılmayabilir ya da sinyal / ses / Bluetooth olmayabilir.
+= \nMain will be updated. Its apps and files are not erased, the other ROMs are not touched.\nThe zip must be a newer version of the same ROM. Back up your files first.
+fil \nIa-update ang Main. Hindi mabubura ang mga app at file nito, at hindi gagalawin ang ibang ROM.\nDapat mas bagong version ng parehong ROM ang zip. I-backup muna ang mga file mo.
+id \nMain akan diperbarui. Aplikasi dan filenya tidak dihapus, ROM lain tidak disentuh.\nZip harus versi lebih baru dari ROM yang sama. Cadangkan dulu file Anda.
+ru \nMain будет обновлена. Её приложения и файлы не стираются, другие ROM не затрагиваются.\nZip должен быть более новой версией той же ROM. Сначала сохраните свои файлы.
+tr \nMain güncellenecek. Uygulama ve dosyaları silinmez, diğer ROM'lara dokunulmaz.\nZip, aynı ROM'un daha yeni bir sürümü olmalı. Önce dosyalarınızı yedekleyin.
+= \nROM %d (%s now) will be overwritten, its data kept. Main is not touched.
+fil \nPapatungan ang ROM %d (%s ngayon), mananatili ang data nito. Hindi gagalawin ang Main.
+id \nROM %d (sekarang %s) akan ditimpa, datanya tetap. Main tidak disentuh.
+ru \nROM %d (сейчас %s) будет перезаписана, её данные останутся. Main не затрагивается.
+tr \nROM %d (şu an %s) üzerine yazılacak, verileri kalacak. Main'e dokunulmaz.
+= \nROM %d (%s now) will be overwritten and its data ERASED. Main is not touched.
+fil \nPapatungan ang ROM %d (%s ngayon) at MABUBURA ang data nito. Hindi gagalawin ang Main.
+id \nROM %d (sekarang %s) akan ditimpa dan datanya DIHAPUS. Main tidak disentuh.
+ru \nROM %d (сейчас %s) будет перезаписана, а её данные СТЁРТЫ. Main не затрагивается.
+tr \nROM %d (şu an %s) üzerine yazılacak ve verileri SİLİNECEK. Main'e dokunulmaz.
+= Writes: %s
+fil Isusulat: %s
+id Akan ditulis: %s
+ru Будет записано: %s
+tr Yazılacak: %s
+= nothing was written
+fil walang naisulat
+id tidak ada yang ditulis
+ru ничего не записано
+tr hiçbir şey yazılmadı
+=   reading %s back ...
+fil   binabasa ulit ang %s ...
+id   membaca ulang %s ...
+ru   проверка чтением: %s ...
+tr   %s geri okunuyor ...
+= %s: read back differs. %s can't start now; run this again
+fil %s: iba ang nabasa ulit. Hindi makaka-start ngayon ang %s: patakbuhin ulit ito
+id %s: hasil baca ulang berbeda. %s tidak bisa mulai sekarang: jalankan lagi
+ru %s: прочитанное не совпало. %s сейчас не запустится: выполните это ещё раз
+tr %s: geri okunan farklı. %s şu an açılamaz: bunu yeniden çalıştırın
+= \nDone. Main is updated: restart the phone (fastboot reboot).
+fil \nTapos na. Na-update ang Main: i-restart ang phone (fastboot reboot).
+id \nSelesai. Main sudah diperbarui: mulai ulang HP (fastboot reboot).
+ru \nГотово. Main обновлена: перезагрузите телефон (fastboot reboot).
+tr \nBitti. Main güncellendi: telefonu yeniden başlatın (fastboot reboot).
+= \nDone. ROM %d is installed: restart and choose it under ROMs (2.1: Select ROM).
+fil \nTapos na. Na-install ang ROM %d: mag-restart at piliin ito sa Mga ROM (2.1: Select ROM).
+id \nSelesai. ROM %d sudah terpasang: mulai ulang lalu pilih di ROM (2.1: Select ROM).
+ru \nГотово. ROM %d установлена: перезагрузите и выберите её в ROMs (2.1: Select ROM).
+tr \nBitti. ROM %d kuruldu: yeniden başlatıp ROM'lar altında seçin (2.1: Select ROM).

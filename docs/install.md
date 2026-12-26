@@ -13,7 +13,7 @@ the phone already runs Fenrir:
   format only if it bootloops or asks for a password.
 
 ## Steps
-Download the file for your phone from [Releases](https://github.com/Fluffycakes212/morpheus/releases/latest).
+Download the file for your phone: [Morpheus 2.2](https://github.com/Fluffycakes212/morpheus/releases/latest) for the Note 30 (X6833B), [Morpheus 2.1](https://github.com/Fluffycakes212/morpheus/releases/tag/morpheus-2.1) for the other devices.
 
 1. Keep a copy of your current lk first.
 2. Check which slot your phone uses:
@@ -23,7 +23,7 @@ Download the file for your phone from [Releases](https://github.com/Fluffycakes2
 
 3. Flash Morpheus to that slot: `lk_a` if it says `a`, `lk_b` if it says `b`.
 
-       fastboot flash lk_a morpheus-2.1-x6833b.bin      (Note 30, X6833B)
+       fastboot flash lk_a morpheus-2.2-x6833b.bin      (Note 30, X6833B)
        fastboot flash lk_a morpheus-2.1-x678b.bin       (Note 30 Pro, X678B)
        fastboot flash lk_a morpheus-2.1-lh7n.bin        (POVA 5, LH7n)
        fastboot flash lk_a morpheus-2.1-t1101.bin       (MegaPad 11, T1101)
@@ -32,6 +32,12 @@ Download the file for your phone from [Releases](https://github.com/Fluffycakes2
 4. When Android starts fine, you can flash the other slot too, so Morpheus is there whichever slot is set. Multi-boot needs slot a.
 
 **Never** flash a stock lk or a stock OTA over it.
+
+**Update from 2.1 (X6833B):** flash the new file the same way. The split, the ROMs and all data stay. Back up important files first: a direct update from 2.1 was not tested on a phone.
+
+## After the first start (2.2)
+The phone shows its logo with "Morpheus Inside" and starts Android after 5 seconds. **Hold Volume down + POWER at that screen, then let go: the
+menu opens.** What every page does: [The menu](menu.md).
 
 ## If something goes wrong
 Morpheus starts Android and every recovery, so a broken lk means no menu, no fastboot and no recovery. The phone can still be brought

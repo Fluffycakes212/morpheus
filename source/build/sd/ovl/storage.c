@@ -5,13 +5,65 @@
 #include "ovl.h"
 #include "ui.h"
 
+#ifdef MORPHEUS_DEV
+/* lk's detect_key() (0x1cb30) writes a line to lk's log on every call: the menu polls the keys all the time, filled the 262 KB log and
+ * pushed out what mattered (protection, kernel log). These are the same reads without the line (checked against lk's code):
+ * VOL up / down = keypad bit key_codes[k] at 0x10010004 + code / 16 * 4 (0 = held), POWER = pmic_key(0) == 1 */
+static __attribute__((noinline)) int quiet_key(int k)
+{
+	u32 c = key_codes[k];
+	if (k == 2)
+		return pmic_key(0) == 1;
+	return !(*(volatile u16 *)(0xffff000010010004ull + c / 16 * 4) >> c % 16 & 1);
+}
+#define detect_key(k) quiet_key(k)
+#endif
+
 #define B_PCT 40                        /* menu state block: battery % (from the menu's info) */
 #define MIN_BATT 30
 #define W SCR_W
 
 /* ---------- small drawing helpers ---------- */
+#ifdef MORPHEUS_DEV
+#define SEL_C C_BLUE                    /* new look: every selection is blue */
+#define IROW 84                         /* pitch of one-line rows (finger size) */
+#define FOOT_W 680                      /* footer text area: the version stands right of it */
+#define FOOT_WW 680
+static void zrow(int y, int h, int on, int c, int back);       /* ui2.c: a row's background + its touch area */
+static int key_poll(void);
+static void shot_take(void);
+static void shot_busy(void);
+static int usb_came(void);
+static void wait_end(const char *label);
+static void ztwo(int how);
+#define WAIT_END(l) wait_end(l)
+static void key_wait(void);
+static const char *pback(void);
+#define T_PBACK pback()
+#else
+#define SEL_C C_RED
+#define IROW 48
+#define FOOT_W 700
+#define FOOT_WW (W - 120)
+#define zrow(y, h, on, c, back) m_fill(60, y, W - 120, h, (on) ? (c) : C_BG)
+#define T_PBACK "POWER: back"
+#define WAIT_END(l) while (get_key() != 2)
+#define ztwo(h)
+#endif
 static int slen(const char *s) { int n = 0; while (s[n]) n++; return n; }
-static int tw(const char *s) { return slen(s) * CW * 2; }
+#ifdef MORPHEUS_DEV
+#define TR(s) tr(s)
+#define PL(n) plural(n)
+#define RN(n) 24                         /* a ROM name the user typed: 20 letters */
+#define RT(n) ((n) + 16)                 /* a line with such a name */
+static void clock_tick(void);
+#else
+#define TR(s) s
+#define PL(n) ((n) == 1 ? "" : "s")
+#define RN(n) (n)
+#define RT(n) (n)
+#endif
+static int tw(const char *s) { return slen(TR(s)) * CW * 2; }
 
 static void size_txt(char *o, u64 bytes)
 {
@@ -22,12 +74,13 @@ static void size_txt(char *o, u64 bytes)
 		snprintf(o, 16, "%u MB", mb);
 }
 
+#ifndef MORPHEUS_DEV
 static void subtitle(const char *t)
 {
 	int w = slen(t) * (CW * 2 + 10) - 10;
-	m_text((W - w) / 2, 352, t, 2, C_SUB, 10);
-	m_fill(60, 352 + 17, (W - w) / 2 - 90, 3, C_FRAME);
-	m_fill((W + w) / 2 + 30, 352 + 17, (W - w) / 2 - 90, 3, C_FRAME);
+	m_text((W - w) / 2, Y_SUB, t, 2, C_SUB, 10);
+	m_fill(60, Y_SUB + 17, (W - w) / 2 - 90, 3, C_FRAME);
+	m_fill((W + w) / 2 + 30, Y_SUB + 17, (W - w) / 2 - 90, 3, C_FRAME);
 }
 
 static void page(const char *title, const char *help)
@@ -37,7 +90,13 @@ static void page(const char *title, const char *help)
 	m_text(72, FOOT_Y, help, 2, C_LABEL, 0);
 }
 
-static void body_clear(void) { m_fill(60, 603, W - 120, FOOT_RULE_Y - 603, C_BG); }
+static void body_clear(void) { m_fill(60, BODY_Y, W - 120, FOOT_RULE_Y - BODY_Y, C_BG); }
+
+#else
+static void page(const char *title, const char *help);
+static void body_clear(void);
+static void item(int y, const char *name, const char *desc, int on, int grey);
+#endif
 
 static int section(int y, const char *name, int rule)
 {
@@ -54,6 +113,7 @@ static int kv(int y, const char *k, const char *v, int c)
 	return y + 48;
 }
 
+#ifndef MORPHEUS_DEV
 /* menu row: name + description, red bar when selected */
 static void item(int y, const char *name, const char *desc, int on, int grey)
 {
@@ -61,6 +121,8 @@ static void item(int y, const char *name, const char *desc, int on, int grey)
 	m_text(72, y, name, 2, on ? C_WHITE : grey ? C_SOON : C_ITEM, 0);
 	m_text(560, y, desc, 2, on ? C_WHITE : grey ? C_SOON : C_LABEL, 0);
 }
+
+#endif
 
 static void rtext(int y, const char *t, int c) { m_text(W - 72 - tw(t), y, t, 2, c, 0); }
 
@@ -81,13 +143,24 @@ static void logl(int y, int tag, const char *msg, int c)
 }
 
 /* ---------- keys ---------- */
-static void wait_release(void)
+static int wait_release(void)           /* 1 = POWER and VOL up were down together: a picture was taken (shot.c), the keys count for nothing else */
 {
+	int shot = 0, up, dn, pw;
 	do {
 		wdt_kick();
 		udelay(20000);
-	} while (detect_key(0) | detect_key(1) | detect_key(2));
+		up = detect_key(0);
+		dn = detect_key(1);
+		pw = detect_key(2);
+#ifdef MORPHEUS_DEV
+		if (up && pw && !shot) {
+			shot = 1;
+			shot_take();
+		}
+#endif
+	} while (up | dn | pw);
 	udelay(40000);
+	return shot;
 }
 
 static int get_key(void)                /* 0 VOL up, 1 VOL down, 2 POWER */
@@ -95,14 +168,28 @@ static int get_key(void)                /* 0 VOL up, 1 VOL down, 2 POWER */
 	int k;
 	for (;;) {
 		wdt_kick();
+#ifdef MORPHEUS_DEV
+		if (usb_came())
+			return 8;               /* TK_USB */
+		k = key_poll();                 /* keys + touch; 3 = the red button was held */
+		if (k >= 0)
+			return k;
+		clock_tick();
+		key_wait();
+#else
 		for (k = 0; k < 3; k++)
 			if (detect_key(k)) {
 				wait_release();
 				return k;
 			}
 		udelay(20000);
+#endif
 	}
 }
+
+#ifdef MORPHEUS_DEV
+#include "ui2.c"
+#endif
 
 /* ---------- card facts ---------- */
 struct info {
@@ -114,6 +201,15 @@ struct info {
 	u64 bkbytes;                    /* all backups together */
 };
 
+#ifdef MORPHEUS_DEV
+#define FS_NAME(in) ((in).fat == 2 ? "exFAT" : "FAT32")
+#define FS_NOT "not FAT32 or exFAT"
+#define FS_NOT_LOG "Not FAT32 or exFAT: format it first"
+#else
+#define FS_NAME(in) "FAT32"
+#define FS_NOT "not FAT32"
+#define FS_NOT_LOG "Not FAT32: format the card first"
+#endif
 #define MB_BUF (256u << 10)
 static void card_info(struct info *in, char *msg, int sets)
 {
@@ -133,6 +229,9 @@ static void card_info(struct info *in, char *msg, int sets)
 	buf = malloc(MB_BUF);
 	if (dev && buf && !fat_open(&f, dev, buf)) {
 		in->fat = 1;
+#ifdef MORPHEUS_DEV
+		in->fat += (int)f.ex;
+#endif
 		fr = fat_count(&f, dev, buf, MB_BUF);
 		if (fr != 0xffffffffu) {
 			in->freeb = (u64)fr * f.spc * 512;
@@ -157,6 +256,7 @@ static void card_info(struct info *in, char *msg, int sets)
 	}
 }
 
+#ifndef MORPHEUS_DEV
 void storage_probe(u8 *st)
 {
 	char msg[96], *d;
@@ -176,8 +276,17 @@ void storage_probe(u8 *st)
 	if (!in.err)
 		*(u32 *)(st + B_SOON) &= ~(1u << STORE);
 }
+#endif
 
 /* ---------- confirm pop-up: 1 = Yes (default No) ---------- */
+#ifdef MORPHEUS_DEV
+static int confirm(const char *title, const char *const *lines, int n)
+{
+	if (n && lines[n - 1][0] == 'V' && lines[n - 1][1] == 'O' && lines[n - 1][2] == 'L')
+		n--;                    /* the key help is in the footer now */
+	return ui_ask(title, lines, n, "Yes", 1);
+}
+#else
 static int confirm(const char *title, const char *const *lines, int n)
 {
 	int x = 120, y = 1180, w = W - 240, h = 120 + 48 * n + 110, i, yy, bw = 220, gap = 80, bx = (W - 2 * 220 - 80) / 2;
@@ -210,6 +319,8 @@ static int confirm(const char *title, const char *const *lines, int n)
 	}
 }
 
+#endif
+
 /* ---------- partition pick lists ---------- */
 static const char *const gname[3] = { "BOOT IMAGES", "SYSTEM", "RADIO / IMEI" };
 
@@ -224,7 +335,22 @@ struct pick {
 	u64 freeb;
 	int batt;
 	u32 num;                        /* backup: the new number; restore: the source */
+#ifdef MORPHEUS_DEV
+	int hide;                       /* per-ROM: rows outside avail are not shown */
+	const char *rom;                /* per-ROM: whose partitions (header line) */
+	int pit;                        /* row pitch */
+#endif
 };
+#ifdef MORPHEUS_DEV
+#define PIT(p) ((p)->pit)
+#else
+#define PIT(p) 44
+#endif
+#ifdef MORPHEUS_DEV
+#define HIDDEN(p, r) ((p)->hide && (r) >= 0 && (r) < NPART && !((p)->avail >> (r) & 1))
+#else
+#define HIDDEN(p, r) 0
+#endif
 
 #define SUPER 16
 static u32 super_needs(void)
@@ -252,6 +378,8 @@ static void pick_row(struct pick *p, int r, int on)
 	char sz[16];
 	const char *note = 0;
 	int nc = C_LABEL;
+	if (HIDDEN(p, r))
+		return;
 	if (r == NPART || r == NPART + 1) {
 		char d[48];
 		u64 t = pick_bytes(p);
@@ -263,11 +391,13 @@ static void pick_row(struct pick *p, int r, int on)
 			size_txt(sz, t);
 			snprintf(d, sizeof(d), "%s, about %u min", sz, (u32)(t * (p->restore ? 3 : 2) / (8u << 20) / 60 + 1));
 			item(y, p->restore ? "Start restore" : "Start backup", p->mask ? d : "tick something first", on, !p->mask);
+			if (!p->restore && p->mask)
+				ztwo(1);
 		} else
 			item(y, "Back", "return", on, 0);
 		return;
 	}
-	m_fill(60, y - 6, W - 120, 44, on ? C_RED : C_BG);
+	zrow(y - 6 - (PIT(p) - 44) / 2, PIT(p), on, SEL_C, 0);
 	if (r >= 0) {
 		grey = !(p->avail >> r & 1);
 		if (p->restore) {
@@ -305,7 +435,7 @@ static void pick_row(struct pick *p, int r, int on)
 static void pick_footer(struct pick *p)
 {
 	char l[80], a[16], f[16];
-	int y = p->y[NPART + 2] + 48 + 10, full;
+	int y = p->y[NPART + 2] + IROW + 10, full;
 	u64 t = pick_bytes(p);
 	m_fill(60, y - 4, W - 120, 92, C_BG);
 	size_txt(a, t);
@@ -321,41 +451,63 @@ static void pick_footer(struct pick *p)
 	if (full)
 		m_text(72, y + 48, "Delete an old backup first", 2, C_WARN, 0);
 	else {
-		snprintf(l, sizeof(l), "battery %d%%%s", p->batt, p->batt < MIN_BATT ? ": charge to 30% first" : "");
-		m_text(72, y + 48, l, 2, p->batt < MIN_BATT ? C_WARN : C_LABEL, 0);
+		if (batt_level() < 0)
+			snprintf(l, sizeof(l), "battery level not known");
+		else
+			snprintf(l, sizeof(l), "battery %d%%%s", batt_level(), charging() ? TR(": charging") : batt_low() ? TR(": low") : "");
+		m_text(72, y + 48, l, 2, batt_low() ? C_WARN : C_LABEL, 0);
 	}
 }
 
 static void pick_draw(struct pick *p, int sel)
 {
-	int y = 628, g, i, r;
+	int y = Y_TOP, g, i, r;
+#ifdef MORPHEUS_DEV
+	for (i = 0, r = !p->restore; i < NPART; i++)
+		r += !HIDDEN(p, i);
+	p->pit = (FOOT_RULE_Y - 10 - Y_TOP - (p->rom ? 52 : 0) - (p->restore ? 44 : 0) - 4 * 86 - 2 * IROW - 102) / r;
+	if (p->pit > IROW)
+		p->pit = IROW;
+	if (p->rom) {                           /* per-ROM: whose partitions */
+		char h[48];
+		snprintf(h, sizeof(h), "ROM: %s", p->rom);
+		m_text(72, y, h, 2, C_SUB, 0);
+		y += 52;
+	}
+#endif
 	if (p->restore) {
 		char h[64];
-		snprintf(h, sizeof(h), "Backup %02u: %s", p->num, p->other ? "ANOTHER PHONE" : "this phone (serial matches)");
+		snprintf(h, sizeof(h), "Backup %02u: %s", p->num, p->other ? TR("ANOTHER PHONE") : TR("this phone (serial matches)"));
 		m_text(72, y, h, 2, p->other ? C_WARN : C_ITEM, 0);
 		y += 44;
 		p->y[0] = 0;
 	} else {
 		p->y[0] = y;
-		y += 44;
+		y += PIT(p);
 	}
 	for (g = 0; g < 3; g++) {
+#ifdef MORPHEUS_DEV
+		for (i = 0; i < NPART && !(parts[i].group == g && !HIDDEN(p, (int)i)); i++)
+			;
+		if (i == NPART)
+			continue;               /* nothing of this group shown */
+#endif
 		y += 20;
 		m_fill(60, y - 16, W - 120, 3, C_FRAME);
 		m_text(72, y, gname[g], 2, C_LABEL, 6);
-		y += 46;
+		y += 46 + (PIT(p) - 44) / 2;
 		for (i = 0; i < NPART; i++)
-			if (parts[i].group == g) {
+			if (parts[i].group == g && !HIDDEN(p, (int)i)) {
 				p->y[i + 1] = y;
-				y += 44;
+				y += PIT(p);
 			}
 	}
 	y += 20;
 	m_fill(60, y - 16, W - 120, 3, C_FRAME);
 	m_text(72, y, "START", 2, C_LABEL, 6);
-	y += 46;
+	y += 46 + (PIT(p) - 44) / 2;
 	p->y[NPART + 1] = y;
-	p->y[NPART + 2] = y + 48;
+	p->y[NPART + 2] = y + IROW;
 	for (r = p->restore ? 0 : -1; r < NPART + 2; r++)
 		pick_row(p, r, r == sel);
 	pick_footer(p);
@@ -388,8 +540,8 @@ static int pick_run(struct pick *p)
 			if (sel == NPART) {
 				if (!p->mask || (!p->restore && pick_bytes(p) > p->freeb))
 					continue;
-				if (p->batt < MIN_BATT) {
-					pick_footer(p);
+				if (!batt_go(p->restore ? "this ROM may not start." : "this backup is not complete.", 0)) {
+					pick_draw(p, sel);
 					m_flush();
 					continue;
 				}
@@ -420,6 +572,10 @@ static int pick_run(struct pick *p)
 	}
 }
 
+#ifdef MORPHEUS_DEV
+u32 rom_active(void);
+#include "prog.c"
+#else
 /* ---------- progress ---------- */
 struct pstate {
 	struct prog pg;
@@ -433,7 +589,7 @@ static void prog_draw(struct prog *pg)
 	struct pstate *s = (struct pstate *)pg;
 	char a[16], b[16], l[80];
 	u32 now = cur_ms(), el, i;
-	int y = 682, c = s->restore ? C_RED : C_BLUE;
+	int y = (Y_TOP + 54), c = s->restore ? C_RED : C_READ;
 	if (pg->logline) {
 		pg->logline = 0;
 		if (s->nlog == 8) {
@@ -490,7 +646,7 @@ static void run_job(int restore, u32 num, u32 mask, struct bk *b)
 	s.pg.cb = prog_draw;
 	s.pg.t0 = cur_ms();
 	page(restore ? "RESTORING" : "BACKING UP", "Do not remove the card");
-	y = section(628, "PROGRESS", 0);
+	y = section(Y_TOP, "PROGRESS", 0);
 	section(1100, "LOG", 1);
 	s.logy0 = 1154;
 	m_flush();
@@ -515,20 +671,20 @@ static void run_job(int restore, u32 num, u32 mask, struct bk *b)
 			logl(s.logy0 + 48 * (s.nlog < 8 ? s.nlog : 7), 0, l, C_ITEM);
 		}
 	}
-	m_fill(60, FOOT_Y - 16, W - 120, 50, C_BG);
-	m_text(72, FOOT_Y, "POWER: back", 2, C_LABEL, 0);
+	m_fill(60, FOOT_Y - 16, FOOT_WW, 50, C_BG);
+	m_text(72, FOOT_Y, T_PBACK, 2, C_LABEL, 0);
 	m_flush();
-	while (get_key() != 2)
-		;
+	WAIT_END("< Back");
 }
+#endif
 
 /* ---------- list of backups ---------- */
 #define VIS 12                          /* rows on screen */
 static void set_row(int y, struct bset *b, int on, int newest, int grey)
 {
-	char t[48], sz[16];
+	char t[RT(48)], sz[16];
 	int fg = on ? C_WHITE : grey ? C_SOON : C_ITEM, lc = on ? C_WHITE : grey ? C_SOON : C_LABEL;
-	m_fill(60, y - 6, W - 120, 96, on ? C_RED : C_BG);
+	zrow(y - 6, 96, on, SEL_C, 0);
 	snprintf(t, sizeof(t), "Backup %02u", b->num);
 	m_text(72, y, t, 2, fg, 0);
 	if (b->ok) {
@@ -536,20 +692,32 @@ static void set_row(int y, struct bset *b, int on, int newest, int grey)
 		rtext(y, sz, fg);
 #ifdef MORPHEUS_MULTI
 		if (b->rom != 1)
-			snprintf(t, sizeof(t), "ROM %u . %u partitions%s", b->rom, b->nparts, newest ? " . newest" : "");
+			snprintf(t, sizeof(t), "ROM %u . %u partitions%s", b->rom, b->nparts, newest ? TR(" . newest") : "");
 		else
 #endif
-		snprintf(t, sizeof(t), "%u partitions%s", b->nparts, newest ? " . newest" : "");
+		snprintf(t, sizeof(t), "%u partitions%s", b->nparts, newest ? TR(" . newest") : "");
 		m_text(72, y + 46, t, 2, lc, 0);
 		rtext(y + 46, b->mine ? "this phone" : "ANOTHER PHONE", on ? C_WHITE : b->mine ? lc : C_WARN);
 	} else
 		m_text(72, y + 46, "incomplete (no BACKUP.TXT)", 2, on ? C_WHITE : C_WARN, 0);
 }
 
+#ifdef MORPHEUS_DEV
+struct setl { struct bset *s; int restore; };
+static void set_rowz(void *ctx, int i, int y, int on)          /* for the moving list: y = top of the row's area */
+{
+	struct setl *l = ctx;
+	set_row(y + 6, &l->s[i], on, i == 0, l->restore && !l->s[i].ok);
+}
+#endif
+
 /* returns the chosen index, or -1 for Back. restore: incomplete backups can't be chosen */
 static int set_pick(const char *title, struct bset *s, int n, int restore)
 {
 	int sel, top = 0, k, i, y, by;
+#ifdef MORPHEUS_DEV
+	struct setl sl = { s, restore };
+#endif
 	page(title, "VOL: navigate   POWER: select");
 	for (sel = 0; sel < n && restore && !s[sel].ok; sel++)
 		;
@@ -561,13 +729,19 @@ static int set_pick(const char *title, struct bset *s, int n, int restore)
 				top = sel - VIS + 1;
 		}
 		body_clear();
-		y = section(628, "CHOOSE A BACKUP", 0);
+		y = section(Y_TOP, "CHOOSE A BACKUP", 0);
 		for (i = top; i < n && i < top + VIS; i++, y += 108)
 			set_row(y, &s[i], i == sel, i == 0, restore && !s[i].ok);
 		if (n > VIS) {
 			char t[32];
 			snprintf(t, sizeof(t), "%d-%d of %d", top + 1, i, n);
-			rtext(628, t, C_LABEL);
+			rtext(Y_TOP, t, C_LABEL);
+#ifdef MORPHEUS_DEV
+			if (TU()) {
+				TU()->scroll = 1;
+				TU()->sl = (struct scl){ set_rowz, &sl, Y_TOP + 54 - 6, 108, VIS, n, top, sel };
+			}
+#endif
 		}
 		m_fill(60, y - 16, W - 120, 3, C_FRAME);
 		by = y + 20;
@@ -576,6 +750,21 @@ static int set_pick(const char *title, struct bset *s, int n, int restore)
 		k = get_key();
 		if (k == 2)
 			return sel == n ? -1 : sel;
+#ifdef MORPHEUS_DEV
+		if (k == TK_BACK)
+			return -1;
+		if (k == TK_SCROLL) {                   /* keep the bar on a row that is in view */
+			top = TU()->sl.top;
+			if (sel < n && sel < top)
+				sel = top;
+			if (sel < n && sel >= top + VIS)
+				sel = top + VIS - 1;
+			while (sel < n && restore && !s[sel].ok)
+				if (++sel >= top + VIS)
+					sel = n;
+			continue;
+		}
+#endif
 		do
 			sel = (sel + (k ? 1 : n)) % (n + 1);
 		while (sel < n && restore && !s[sel].ok);
@@ -611,7 +800,6 @@ static void do_backup(u8 *st, struct info *in)
 	}
 	p->mask = p->avail & ~(1u << SUPER);   /* default: everything but the big one */
 	p->freeb = in->freeb > (4u << 20) ? in->freeb - (4u << 20) : 0;   /* room for folders + list */
-	p->batt = *(u32 *)(st + B_PCT);
 	p->num = in->hi + 1;
 	page("BACKUP", "VOL: navigate   POWER: tick / select");
 	if (pick_run(p))
@@ -641,7 +829,6 @@ static void do_restore(u8 *st)
 		p->b = b;
 		p->num = set[c].num;
 		p->other = !streq(ser, phone_serial());
-		p->batt = *(u32 *)(st + B_PCT);
 		for (i = 0; i < NPART; i++) {
 			p->size[i] = b[i].size;
 			if (b[i].present && part_size(parts[i].name) == b[i].size && !(p->other && parts[i].group == G_RADIO))
@@ -704,7 +891,7 @@ static void do_delete(void)
 		if (!confirm(t, l, 3))
 			continue;
 		page("DELETE A BACKUP", "Do not remove the card");
-		y = section(628, "PROGRESS", 0);
+		y = section(Y_TOP, "PROGRESS", 0);
 		snprintf(t, sizeof(t), "Deleting backup %02u ...", set[c].num);
 		m_text(72, y, t, 2, C_ITEM, 0);
 		m_flush();
@@ -714,11 +901,10 @@ static void do_delete(void)
 		sd_hw_off();
 		if (e) {
 			logl(y + 54, 2, e, C_FAIL);
-			m_fill(60, FOOT_Y - 16, W - 120, 50, C_BG);
-			m_text(72, FOOT_Y, "POWER: back", 2, C_LABEL, 0);
+			m_fill(60, FOOT_Y - 16, FOOT_WW, 50, C_BG);
+			m_text(72, FOOT_Y, T_PBACK, 2, C_LABEL, 0);
 			m_flush();
-			while (get_key() != 2)
-				;
+			WAIT_END("< Back");
 		}
 		free(set);
 		set = load_sets(&n);
@@ -741,25 +927,25 @@ static void card_screen(u8 *st)
 	static const char *const name[NA] = { "Back up", "Restore", "Delete a backup", "Back" };
 again:
 	page("SD CARD", "VOL: navigate   POWER: select");
-	m_text(72, 628, "Reading the card ...", 2, C_LABEL, 0);
+	m_text(72, Y_TOP, "Reading the card ...", 2, C_LABEL, 0);
 	m_flush();
 	card_info(&in, msg, 1);
 	sd_hw_off();
 	body_clear();
-	y = section(628, "CARD", 0);
+	y = section(Y_TOP, "CARD", 0);
 	if (in.err) {
 		y = kv(y, "Name", "-", C_SOON);
 		y = kv(y, "Size", "-", C_SOON);
 	} else {
 		y = kv(y, "Name", in.name, C_ITEM);
-		snprintf(line, sizeof(line), "%s  %s", in.size, in.fat ? "FAT32" : "not FAT32");
+		snprintf(line, sizeof(line), "%s  %s", in.size, in.fat ? FS_NAME(in) : TR(FS_NOT));
 		y = kv(y, "Size", line, in.fat ? C_ITEM : C_WARN);
 		snprintf(line, sizeof(line), "%s (%d%%)", in.free, in.pct);
 		y = kv(y, "Free", in.free[0] ? line : "-", in.free[0] ? C_ITEM : C_SOON);
 	}
 	if (in.nsets) {
 		size_txt(a, in.bkbytes);
-		snprintf(line, sizeof(line), "%u backup%s, %s", in.nsets, in.nsets == 1 ? "" : "s", a);
+		snprintf(line, sizeof(line), "%u backup%s, %s", in.nsets, PL(in.nsets), a);
 	}
 	y = kv(y, "Backups", in.nsets ? line : "none", in.nsets ? C_ITEM : C_SOON);
 	grey[A_BACKUP] = in.err || !in.fat;
@@ -773,23 +959,23 @@ again:
 	ay = y;
 	sel = grey[A_BACKUP] ? A_BACK : A_BACKUP;
 	for (i = 0; i < NA; i++)
-		item(ay + 48 * i, name[i], desc[i], i == sel, grey[i]);
-	y = section(ay + 48 * NA + 64, "LOG", 1);
+		item(ay + IROW * i, name[i], desc[i], i == sel, grey[i]);
+	y = section(ay + IROW * NA + 64, "LOG", 1);
 	if (in.err)
 		logl(y, 2, in.err, C_ITEM);
 	else {
 		snprintf(line, sizeof(line), "Card ready: %s, %s", in.name, in.size);
 		logl(y, 0, line, C_ITEM);
 		if (!in.fat)
-			logl(y + 48, 1, "Not FAT32: format the card first", C_ITEM);
+			logl(y + 48, 1, FS_NOT_LOG, C_ITEM);
 		else if (in.nsets) {
 			snprintf(line, sizeof(line), "%u backup%s in MORPHEUS/, newest: %02u", in.nsets,
-				 in.nsets == 1 ? "" : "s", in.hi);
+				 PL(in.nsets), in.hi);
 			logl(y + 48, 3, line, C_ITEM);
 		} else
 			logl(y + 48, 3, "No backup on the card yet", C_ITEM);
-		if (*(u32 *)(st + B_PCT) < MIN_BATT)
-			logl(y + 96, 1, "Battery below 30%: charge first", C_ITEM);
+		if (batt_low() && batt_level() >= 0)
+			logl(y + 96, 1, "Battery below 30%: better charge first", C_ITEM);
 	}
 	m_flush();
 	for (;;) {
@@ -810,13 +996,14 @@ again:
 			sel = (sel + (k ? 1 : NA - 1)) % NA;
 		while (grey[sel]);
 		if (sel != i) {
-			item(ay + 48 * i, name[i], desc[i], 0, grey[i]);
-			item(ay + 48 * sel, name[sel], desc[sel], 1, grey[sel]);
+			item(ay + IROW * i, name[i], desc[i], 0, grey[i]);
+			item(ay + IROW * sel, name[sel], desc[sel], 1, grey[sel]);
 			m_flush();
 		}
 	}
 }
 
+#ifndef MORPHEUS_DEV
 /* ---------- device list (External storage) ---------- */
 void storage_open(u8 *st)
 {
@@ -825,7 +1012,7 @@ void storage_open(u8 *st)
 	int sel = 0, k, y, have;
 	for (;;) {
 		page("EXTERNAL STORAGE", "VOL: navigate   POWER: select");
-		m_text(72, 628, "Looking for storage ...", 2, C_LABEL, 0);
+		m_text(72, Y_TOP, "Looking for storage ...", 2, C_LABEL, 0);
 		m_flush();
 		memset(&in, 0, sizeof(in));
 		have = sd_present();
@@ -835,11 +1022,11 @@ void storage_open(u8 *st)
 			have = !in.err;
 		}
 		body_clear();
-		y = section(628, "DEVICES", 0);
+		y = section(Y_TOP, "DEVICES", 0);
 		for (;;) {
 			int yy = y;
 			/* SD card: two lines + usage bar */
-			m_fill(60, yy - 6, W - 120, 140, sel == 0 && have ? C_RED : C_BG);
+			m_fill(60, yy - 6, W - 120, 140, sel == 0 && have ? SEL_C : C_BG);
 			k = sel == 0 && have ? C_WHITE : have ? C_ITEM : C_SOON;
 			m_text(72, yy, "SD card", 2, k, 0);
 			if (have) {
@@ -848,7 +1035,7 @@ void storage_open(u8 *st)
 				if (in.fat)
 					snprintf(l, sizeof(l), "%s free . %d%% available", in.free, in.pct);
 				else
-					snprintf(l, sizeof(l), "not FAT32");
+					snprintf(l, sizeof(l), FS_NOT);
 				m_text(72, yy + 46, l, 2, sel == 0 ? C_WHITE : C_LABEL, 0);
 				m_box(72, yy + 92, W - 144, 24, k);
 				if (in.fat)
@@ -884,3 +1071,4 @@ void storage_open(u8 *st)
 	*(u32 *)(st + B_SOON) |= 1u << STORE;
 	storage_probe(st);                      /* the menu row may have changed (card swapped) */
 }
+#endif

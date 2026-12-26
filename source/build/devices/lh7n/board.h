@@ -1,4 +1,5 @@
-/* Board / SoC constants for the C code (build/sd): Infinix Note 30 (X6833B), MT6789, PMIC MT6358.
+/* NOT CHECKED ON THIS PHONE: every value below was copied from the X6833B (same chip, MT6789).
+ * Board / SoC constants for the C code (build/sd): TECNO POVA 5 (LH7n), MT6789, PMIC MT6358.
  * Included by sd/sd.c and sd/ovl/sdhw.c (add_sdcard.py puts this folder on the include path). Where each value
  * comes from: docs/LK_INTERNALS.md "SD card / msdc1". OVL_OFF / OVL_VA / OVL_MAX come from device.py (-D flags). */
 #ifndef MORPHEUS_BOARD_H

@@ -1,0 +1,39 @@
+﻿MORPHEUS ROM INSTALLER - BURADAN BAŞLAYIN
+Infinix NOTE 30 (X6833B), NOTE 30 Pro (X678B), TECNO POVA 5 (LH7n)
+ve TECNO MegaPad 11 tablet (T1101) için; Morpheus 2.0 veya daha yenisi gerekir.
+Deneyseldir.
+
+BAŞLAMADAN ÖNCE
+  1. Dosyalarınızı bilgisayara yedekleyin.
+  2. Telefonda depolamayı bölün (bir kez):
+     ROM'lar > ROM ekle
+     (Morpheus 2.1: Select ROM > ROM storage > Split storage)
+     !! BU, MAIN'DEKİ TÜM UYGULAMA, FOTOĞRAF VE DOSYALARI SİLER !!
+  3. Telefonunuz için bir ROM indirin (X6833B, X678B, LH7n veya T1101).
+     ROM zip dosyasını açmayın.
+  4. ROM zip dosyasının olduğu diskte 21 GB'a kadar boş yer bırakın.
+
+NASIL KULLANILIR
+  1. Bu zip'in tamamını bir klasöre çıkarın.
+  2. Telefonda Morpheus menüsünden Fastboot'u seçin.
+     USB kablosunu bağlayın.
+  3. Windows: Morpheus.bat dosyasına çift tıklayın   (Windows'ta henüz denenmedi)
+     Linux:   klasörde bir terminal açıp ./morpheus.sh komutunu çalıştırın
+  4. İlk açılışta bilgisayar denetlenir ve eksikler _tools klasörüne
+     indirilir (internet gerekir).
+     Başka dil: 8'i seçin (Language).
+  5. 2'yi seçin (ROM ekle), BOŞ bir ROM seçin ve ROM zip dosyasını
+     pencereye sürükleyin. Sorulduğunda yes yazın.
+  6. "Bitti" yazısını bekleyin. Telefonu yeniden başlatmak için 6'yı seçin.
+  7. Telefonda: ROM'lar > yeni ROM'unuz > Başlat   (2.1: Select ROM)
+
+"hazır" yazan bir ROM'da zaten bir ROM vardır: oraya eklemek onu SİLER.
+
+WINDOWS TELEFONU BULAMIYORSA
+  Google USB driver'ı kurun, sonra Aygıt Yöneticisi > telefon >
+  Sürücüyü güncelleştir > "Android Bootloader Interface".
+
+ASLA recovery'den ROM zip, stok lk ya da stok paket flaşlamayın.
+
+Kılavuz: https://github.com/Fluffycakes212/morpheus
+Kullanım riski size aittir.

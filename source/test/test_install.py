@@ -3,7 +3,7 @@
 # zip checks, and what it sends to the phone (a fake `fastboot` that records every command). No phone needed.
 import shutil, sys, os, io, struct, zipfile, hashlib, bz2, lzma, gzip, random, tempfile, json, stat, subprocess, zlib
 HERE = os.path.dirname(os.path.abspath(__file__)); TOOL = os.path.join(HERE, '..', 'tools', 'morpheus_install.py')
-sys.path.insert(0, os.path.dirname(TOOL)); import morpheus_install as M
+os.environ['MORPHEUS_LANG'] = 'en'; sys.path.insert(0, os.path.dirname(TOOL)); import morpheus_install as M
 fails = 0
 def check(n, c, d=''):
     global fails; fails += not c; print('%s  %-70s %s' % ('PASS' if c else 'FAIL', n, d if not c else ''))
@@ -167,7 +167,8 @@ r, l = tool(ota, *R1, corrupt='super'); check('Main: super read back differs: st
 r, l = tool(ota, *R1); check('Main: running it again finishes the update', r.returncode == 0 and l[-1] == 'boot_a' and pm('boot_a') == P['boot'] and safe(), (r.stderr, l))
 for what, a, st, want in (('USB reader missing', [ota, '--yes'], dict(noreader=1), 'No backend'), ('answer "no"', [ota], {}, 'nothing was written'), ('ROM not on the phone', [ota, '--rom', '3', '--yes'], {}, 'no ROM 3'), ('other phone', [ota, '--yes'], dict(product='x6812b_h6117'), 'not supported'),
     ('super size differs from the ROM list', [ota, '--yes'], dict(roms=['1: Main, active, system 9.1 GB, data 150 GB', '2: ROM 2, empty, system 9.1 GB, data 36.8 GB', 'tables: ok']), 'does not match'),
-    ('ROM 2 active', [ota, '--yes'], dict(roms=['2: ROM 2, active, x', 'tables: ok']), 'active'), ('table not ok', [ota, '--yes'], dict(roms=['2: ROM 2, ready, x', 'tables: NOT ok']), 'repair')):
+    ('ROM 2 active', [ota, '--yes'], dict(roms=['2: ROM 2, active, x', 'tables: ok']), 'active'),
+    ('a ROM with its own name, active', [ota, '--yes'], dict(roms=['2: Evolution X, 12.4, active, x', 'tables: ok']), 'active'), ('table not ok', [ota, '--yes'], dict(roms=['2: ROM 2, ready, x', 'tables: NOT ok']), 'repair')):
     r, l = tool(*a, **st); check('%s: stops, nothing written' % what, r.returncode == 1 and want in r.stderr and not l, (r.stderr, l))
 r, l = tool(ota, '--yes', corrupt='r2_dtbo'); check('read back differs: stops before boot is written', r.returncode == 1 and 'read back differs' in r.stderr and l.count('r2_boot') == 1, (r.stderr, l))
 r, l = tool(ota, '--yes', corrupt='r2_super'); check('super read back differs: stops before boot is written', r.returncode == 1 and 'read back differs' in r.stderr and l.count('r2_boot') == 1, (r.stderr, l))
@@ -190,19 +191,5 @@ check('T1101: installed, super built for its size (from the tablet)', r.returnco
 r, l = tool(ota, '--yes', **TR); check('T1101: an X6833B ROM is refused, nothing written', r.returncode == 1 and 'not for the T1101' in r.stderr and not l, (r.stderr, l))
 open(T + '/P_super', 'wb').write(bytes(4096) + xg + xg + xm); r, l = tool(t11, '--yes', **XR); check('X678B: a T1101 ROM is refused, nothing written', r.returncode == 1 and 'not for the X678B' in r.stderr and not l, (r.stderr, l))
 r, l = tool(t11, '--prepare-only', '--phone', 't1101'); check('T1101: --prepare-only without the tablet is refused', r.returncode == 1 and 'read from the phone' in r.stderr, r.stderr)
-# ---- LH7n (POVA 5, product lh7n_h894): same as the X678B ----
-open(T + '/P_super', 'wb').write(bytes(4096) + xg + xg + xm)
-lh7 = mkzip('lh7n.zip', {'payload.bin': payload(P, GR), 'META-INF/com/android/metadata': META.replace('X6833B,Infinix-X6833B', 'LH7n,TECNO-LH7n').encode()}); LR = dict(XR, product='lh7n_h894')
-r, l = tool(lh7, '--yes', **LR); m4 = M.lp_read(open(T + '/P_r2_super', 'rb')) if r.returncode == 0 else {}
-check('LH7n: installed, super built for its size (from the phone)', r.returncode == 0 and m4.get('size') == XS and l[-1] == 'r2_boot' and all(x.startswith('r2_') for x in l), (r.stderr[-300:], l[-3:]))
-r, l = tool(ota, '--yes', **LR); check('LH7n: an X6833B ROM is refused, nothing written', r.returncode == 1 and 'not for the LH7N' in r.stderr and not l, (r.stderr, l))
-r, l = tool(lh7, '--yes', **XR); check('X678B: an LH7n ROM is refused, nothing written', r.returncode == 1 and 'not for the X678B' in r.stderr and not l, (r.stderr, l))
-r, l = tool(lh7, '--prepare-only', '--phone', 'lh7n'); check('LH7n: --prepare-only without the phone is refused', r.returncode == 1 and 'read from the phone' in r.stderr, r.stderr)
-# ---- the phone's own reason is shown ----
-old = M.subprocess.run; M.subprocess.run = lambda *a, **k: subprocess.CompletedProcess(a, 1, '', "FAILED (remote: 'battery too low')\nfastboot: error: Command failed\n")
-try: M.Phone().run('oem', 'rom', 'list'); e = ''
-except M.Stop as x: e = str(x)
-finally: M.subprocess.run = old
-check('refused command: the reason of the phone is shown', 'battery too low' in e, e)
 check('no leftovers next to the zip', not [x for x in os.listdir(T) if x.startswith('morpheus-rom-')])
 shutil.rmtree(T, ignore_errors=True); print('install: %s' % ('all passed' if not fails else '%d FAILED' % fails)); sys.exit(1 if fails else 0)

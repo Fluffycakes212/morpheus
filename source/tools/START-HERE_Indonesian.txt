@@ -1,0 +1,39 @@
+﻿MORPHEUS ROM INSTALLER - MULAI DI SINI
+Untuk Infinix NOTE 30 (X6833B), NOTE 30 Pro (X678B), TECNO POVA 5 (LH7n)
+dan tablet TECNO MegaPad 11 (T1101) dengan Morpheus 2.0 atau lebih baru.
+Eksperimental.
+
+SEBELUM MULAI
+  1. Cadangkan file Anda ke PC.
+  2. Bagi penyimpanan di HP (sekali saja):
+     ROM > Tambah ROM
+     (Morpheus 2.1: Select ROM > ROM storage > Split storage)
+     !! INI MENGHAPUS SEMUA APLIKASI, FOTO DAN FILE DI MAIN !!
+  3. Unduh ROM untuk HP Anda (X6833B, X678B, LH7n atau T1101).
+     Jangan ekstrak zip ROM.
+  4. Siapkan ruang kosong sampai 21 GB di disk tempat zip ROM.
+
+CARA MEMAKAI
+  1. Ekstrak seluruh zip ini ke sebuah folder.
+  2. Di HP, pilih Fastboot di menu Morpheus.
+     Sambungkan kabel USB.
+  3. Windows: klik dua kali Morpheus.bat   (belum diuji di Windows)
+     Linux:   buka terminal di folder itu dan jalankan ./morpheus.sh
+  4. Saat pertama kali, PC diperiksa dan yang kurang diunduh
+     ke folder _tools (perlu internet).
+     Bahasa lain: pilih 8 (Language).
+  5. Pilih 2 (Tambah ROM), pilih ROM yang KOSONG lalu seret zip ROM
+     ke jendela. Ketik yes saat ditanya.
+  6. Tunggu "Selesai". Pilih 6 untuk memulai ulang HP.
+  7. Di HP: ROM > ROM baru Anda > Mulai   (2.1: Select ROM)
+
+ROM bertanda "siap" sudah berisi ROM: menambah di sana akan MENGHAPUSNYA.
+
+JIKA HP TIDAK DITEMUKAN DI WINDOWS
+  Pasang Google USB driver, lalu Device Manager > HP itu >
+  Update driver > "Android Bootloader Interface".
+
+JANGAN PERNAH flash zip ROM dari recovery, lk stock atau paket stock.
+
+Panduan: https://github.com/Fluffycakes212/morpheus
+Risiko pemakaian ditanggung sendiri.

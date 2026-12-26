@@ -32,6 +32,20 @@ class S:
                 for k in range(5):
                     if L.TITLE_BITS[i] >> (4-k) & 1:
                         s.fill(L.T_X0 + (i//7)*L.T_PITCH + k*16 + off, L.T_Y + (i % 7)*16 + off, 16, 16, c)
+    DEV_FONT = {'D': [0x1e, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1e], 'E': [0x1f, 0x10, 0x10, 0x1e, 0x10, 0x10, 0x1f],
+                'V': [0x11, 0x11, 0x11, 0x11, 0x11, 0x0a, 0x04], 'L': [0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1f],
+                'O': [0x0e, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0e], 'P': [0x1e, 0x11, 0x11, 0x1e, 0x10, 0x10, 0x10],
+                'R': [0x1e, 0x11, 0x11, 0x1e, 0x14, 0x12, 0x11], 'M': [0x11, 0x1b, 0x15, 0x11, 0x11, 0x11, 0x11]}
+    def dev_title(s):         # developer build: mirrors dev.c dev_hdr2 (7 px blocks, depth +4 in (95,12,18), RED face)
+        x0 = (W - (14*6*7 - 7))//2
+        for d, rgb in ((4, (95, 12, 18)), (0, L.PAL[L.RED])):
+            for n, ch in enumerate("DEVELOPER MODE"):
+                for r, row in enumerate(s.DEV_FONT.get(ch, [])):
+                    for k in range(5):
+                        if row >> (4 - k) & 1:
+                            x, y = x0 + n*42 + k*7 + d, 344 + r*7 + d
+                            s.im[y:y+7, x:x+7] = rgb
+    charging = False
     soon_mask = None          # storage builds: the run-time mask / storage item description (None = layout's)
     desc5 = None
     rom, roms = "Main", "1 installed"     # multi-boot builds: active ROM (None = unknown), "Select ROM" description
@@ -39,6 +53,7 @@ class S:
         y = L.ITEM_Y[i]; g = L.BLUE if i < L.N_START else L.RED
         soon = (L.SOON_MASK if s.soon_mask is None else s.soon_mask) >> i & 1
         d = s.desc5 if (L.STORAGE and i == L.STORE and s.desc5 is not None) else L.DESCS[i]
+        if getattr(s, 'descs', None) and i in s.descs: d = s.descs[i]
         if L.MULTI and i == 0: d = "start " + s.rom if s.rom else d
         if L.MULTI and i == L.ROMSEL: d = s.roms
         s.fill(L.BAR_X, y + L.BAR_DY, L.BAR_W, L.BAR_H, g if on else L.BG)
@@ -67,6 +82,9 @@ def header(s, mv, slot):
     else:
         batt = "?V"
     s.text(L.BTXT_X, L.BTXT_Y, batt, 2, L.ITEM)
+    if L.DEV:
+        s.dev_title()
+        if s.charging: s.text(L.BTXT_X + 16*(len(batt) + 1), L.BTXT_Y, "+", 2, L.BATT)
     return batt, pct
 
 def timer(s, t, rom="Main"):
@@ -82,10 +100,12 @@ def timer(s, t, rom="Main"):
     s.fill(L.TBIN_X + b, L.TBIN_Y, L.TBIN_W - b, L.TBIN_H, L.BG)
 
 def render(sel=0, mv=3921, slot="a", reason="reboot", crash=False, tmr=None, act=None, auto=False, card=None,
-           rom="Main", roms="1 installed"):
+           rom="Main", roms="1 installed", charging=False, soon_mask=None, descs=None):
     """What the lk code draws (main screen, selection `sel`, timer state `tmr`). Returns the canvas.
     card (storage builds): None = no card (item greyed "none"), else the item description ("SD32G  29.7 GB")."""
-    s = S(); s.rom, s.roms = rom, roms
+    s = S(); s.rom, s.roms, s.charging = rom, roms, charging
+    if soon_mask is not None: s.soon_mask = soon_mask
+    if descs: s.descs = descs
     if card is not None: s.desc5, s.soon_mask = card, L.SOON_MASK & ~(1 << L.STORE)
     batt, pct = header(s, mv, slot)
     s.dl(L.MAIN)

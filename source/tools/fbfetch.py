@@ -53,6 +53,8 @@ def command(dev, cmd, sink=None, timeout=60000):
     out.write(cmd.encode(), timeout)
     while True:
         r = bytes(inp.read(64, timeout))
+        if not r:
+            continue            # lk ends a transfer of n x 512 bytes with an empty packet
         tag, text = r[:4].decode(), r[4:].decode(errors='replace')
         if tag == 'INFO':
             print('(bootloader)', text)

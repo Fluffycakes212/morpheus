@@ -1,0 +1,136 @@
+PL_LOG_STORE:set ram_header->sig = 0xABCD1234
+[SYST] CNTCV 031D977
+Pll init start...
+Pll init Done!!
+PL_LOG_STORE, last PMIC boot up phase is 0x11:0x110.
+PL_LOG_STORE, last boot up phase is 1, return 0.
+[UFS] UFS version 2.20
+[ufshcd_authensss_wcnt_read_rsp_check]: RPMB Fail in checking result : Authentication Key not yet programmed 
+[rpmb_authen_read_counter]: RPMB WriteCounter Read Resp Check Fail, ret = -2 
+[rpmb_ufs_clr_wp]: RPMB rpmb_authen_read_counter fail! ret = -2
+[ufs_clr_write_protect]: Clear UFS_LU_BOOT1 write protect fail
+PL_LOG_STORE:expdb partition start addr 0x0000000000508000, end addr 0x0000000008508000, partition size 0x0000000008000000, nr_sects 0x8000, blksz 0x1000!
+PL_LOG_STORE early_save_pllog, flag 0x800, reboot count 0x1.
+[DOE_ENV]read_env_area fail, ret = -1
+[GPT_PL]Success to find valid GPT.
+[PART] partition name = gz_a
+[GZINIT] load nebula failed, DISABLE mtee nebula
+[PART] partition name = gz_a
+[GZINIT] rkp get inactive part name failed!
+[GZINIT] ERROR, load RKP failed, *DISABLE* RKP feature
+[GZINIT] gz hwuid fail, ret=-1
+[TZ_INIT] Jump to BL2_EXT: 0x62F00000
+[PROFILE] ::: devinfo_init_mode((char *)MTK_MT22_MODE) takes 0 ms
+[UFS] UFS version 2.20
+[UFS] info: ufs init OK
+[PROFILE] ::: ufs_init() takes 270 ms
+memory info failed
+[PROFILE] ::: sec_lk_vb_init() takes 2 ms
+dconfig_initenv:152: load_dconfig partition fail, size = -22
+[PROFILE] ::: dconfig_initenv() takes 0 ms
+[PROFILE] ::: env_init() takes 2 ms
+[PROFILE] ::: fdt = platform_load_device_tree() takes 19 ms
+[PROFILE] ::: mt_gpio_set_default(fdt) takes 1 ms
+[PROFILE] ::: i2c_hw_init(fdt) takes 2 ms
+[PROFILE] ::: disp_init(fdt) takes 259 ms
+[PROFILE] ::: leds_init(fdt) takes 1 ms
+[PROFILE] ::: charger_init(fdt) takes 9 ms
+[PROFILE] ::: mtk_battery_init(fdt) takes 4 ms
+[PROFILE] ::: check_sw_ocv() takes 42 ms
+[PROFILE] ::: mtk_charger_start() takes 2 ms
+mblock_alloc_range_no_lock:589: start: 0x23e5c5000, sz: 0xa3a000 lower_bound: 0x0, limit: 0xffffffffffffffff,mblock_alloc_range_no_lock:591: map:0 name:display-others_boot-logo_decompressed
+mblock_free_with_size:1035: start 0x23e5c5000 size: 0xa3a000, name: display-others_boot-logo_decompressed
+[PROFILE] ::: mt_disp_show_boot_logo() takes 85 ms
+_i2c_deal_result:275: id=6,addr: 34, transfer error
+mtk_i2c_write_read:719: write_read 0x10001 bytes fails,ret=-35.
+FUNCTION: fshaptic_i2c_read; LINE: 141: [fshaptic_lk]i2c_read addr=0x01, cnt=0 error=-35
+_i2c_deal_result:275: id=6,addr: 34, transfer error
+mtk_i2c_write_read:719: write_read 0x10001 bytes fails,ret=-35.
+FUNCTION: fshaptic_i2c_read; LINE: 141: [fshaptic_lk]i2c_read addr=0x01, cnt=1 error=-35
+_i2c_deal_result:275: id=6,addr: 34, transfer error
+mtk_i2c_write_read:719: write_read 0x10001 bytes fails,ret=-35.
+FUNCTION: fshaptic_i2c_read; LINE: 141: [fshaptic_lk]i2c_read addr=0x01, cnt=2 error=-35
+_i2c_deal_result:275: id=6,addr: 34, transfer error
+mtk_i2c_write_read:719: write_read 0x10001 bytes fails,ret=-35.
+FUNCTION: fshaptic_i2c_read; LINE: 141: [fshaptic_lk]i2c_read addr=0x01, cnt=3 error=-35
+_i2c_deal_result:275: id=6,addr: 34, transfer error
+mtk_i2c_write_read:719: write_read 0x10001 bytes fails,ret=-35.
+FUNCTION: fshaptic_i2c_read; LINE: 141: [fshaptic_lk]i2c_read addr=0x01, cnt=4 error=-35
+FUNCTION: fshpatic_read_chipid; LINE: 316: [fshaptic_lk]failed to read register FS_REG_DEVID: 1
+_i2c_deal_result:275: id=6,addr: 34, transfer error
+mtk_i2c_write_read:719: write_read 0x10001 bytes fails,ret=-35.
+FUNCTION: fshaptic_i2c_read; LINE: 141: [fshaptic_lk]i2c_read addr=0x01, cnt=0 error=-35
+_i2c_deal_result:275: id=6,addr: 34, transfer error
+mtk_i2c_write_read:719: write_read 0x10001 bytes fails,ret=-35.
+FUNCTION: fshaptic_i2c_read; LINE: 141: [fshaptic_lk]i2c_read addr=0x01, cnt=1 error=-35
+_i2c_deal_result:275: id=6,addr: 34, transfer error
+mtk_i2c_write_read:719: write_read 0x10001 bytes fails,ret=-35.
+FUNCTION: fshaptic_i2c_read; LINE: 141: [fshaptic_lk]i2c_read addr=0x01, cnt=2 error=-35
+_i2c_deal_result:275: id=6,addr: 34, transfer error
+mtk_i2c_write_read:719: write_read 0x10001 bytes fails,ret=-35.
+FUNCTION: fshaptic_i2c_read; LINE: 141: [fshaptic_lk]i2c_read addr=0x01, cnt=3 error=-35
+_i2c_deal_result:275: id=6,addr: 34, transfer error
+mtk_i2c_write_read:719: write_read 0x10001 bytes fails,ret=-35.
+FUNCTION: fshaptic_i2c_read; LINE: 141: [fshaptic_lk]i2c_read addr=0x01, cnt=4 error=-35
+FUNCTION: fshpatic_read_chipid; LINE: 316: [fshaptic_lk]failed to read register FS_REG_DEVID: 1
+FUNCTION: fshaptic_hw_init; LINE: 360: [fshaptic_lk]fshpatic_read_chipid failed ret=1
+[PROFILE] ::: leds_on() takes 0 ms
+[PROFILE] ::: calc_dlpt_imix_r() takes 205 ms
+[PROFILE] ::: dvfs_init(fdt) takes 1 ms
+[PROFILE] ::: lvts_thermal_init takes 1 ms
+[PROFILE] ::: load bl33 takes 5 ms
+[PROFILE] ::: load bl31 takes 3 ms
+[PROFILE] ::: load sspm takes 5 ms
+[PROFILE] ::: load mcupm takes 4 ms
+[ufshcd_authensss_wcnt_read_rsp_check]: RPMB Fail in checking result: Authentication Key not yet programmed 
+[rpmb_authen_read_counter]: RPMB WriteCounter Read Resp Check Fail, ret-2
+[PROFILE] ::: load bl32 takes 5 ms
+[PROFILE] ::: load picachu takes 2 ms
+[PROFILE] ::: devinfo_init_mode((char *)MTK_MT22_MODE) takes 0 ms
+[UFS] UFS version 2.20
+[UFS] info: ufs init OK
+[PROFILE] ::: ufs_init() takes 220 ms
+[PROFILE] ::: env_init() takes 2 ms
+memory info failed
+[PROFILE] ::: sec_lk_vb_init() takes 1 ms
+dconfig_initenv:152: load_dconfig partition fail, size = -22
+[PROFILE] ::: dconfig_initenv() takes 0 ms
+[PROFILE] ::: fdt = platform_load_device_tree() takes 22 ms
+[PROFILE] ::: mt_dcm_init(fdt) takes 0 ms
+[PROFILE] ::: i2c_hw_init(fdt) takes 2 ms
+[PROFILE] ::: lastbus_init(fdt) takes 0 ms
+[PROFILE] ::: keypad_init(fdt) takes 1 ms
+[PROFILE] ::: disp_sw_init(fdt) takes 0 ms
+[PROFILE] ::: drv_video_init() takes 0 ms
+[PROFILE] ::: dbgtop_drm_init(fdt) takes 0 ms
+[PROFILE] ::: dfd_mcu_init(fdt) takes 1 ms
+[tran] tran_tkv_get_ext: value is fail
+[Morpheus] SD: sdmmc1 29832 MB, block 512
+[Morpheus] menu: boot choice 0x100
+[PROFILE] ::: mt_boot_init takes 10638 ms
+vendor_boot exists
+load_bootinfo_from_hdr:68: boot image header loaded
+load_bootinfo_from_hdr:73: vendor_boot image header loaded
+[AVB] avb_ret = 0
+[PROFILE] ::: load boot image takes 496 ms
+boot_linux_fdt:514: decompress kernel image...
+partition magic error
+[PROFILE] ::: load scp takes 24 ms
+[PROFILE] ::: load ccu takes 0 ms
+[PROFILE] ::: load spm takes 5 ms
+[PROFILE] ::: load apu takes 0 ms
+[PROFILE] ::: load apusys_rv takes 0 ms
+[PROFILE] ::: load dpm takes 7 ms
+ccci_lk_trace:45: [CCCI] [CCCI][ccci_get_dfd_size_from_dts:334] [ccci_get_dfd_size_from_dts] error: 'mediatek,dfd_cache' not found!
+[PROFILE] ::: load modem takes 87 ms
+[PROFILE] ::: load adsp takes 0 ms
+[PROFILE] ::: load gpueb takes 0 ms
+[PROFILE] ::: load vcp takes 0 ms
+[PROFILE] ::: decompress_kernel takes 278 ms
+Failed to find /watchdog in dtb
+Fail to found property apwdt_en
+set dsi panel index to dtb failed.
+mblock_show_internal:203: Total DRAM = 0x200000000
+boot_linux_fdt:637: booting linux @ 0x40000000, ramdisk @ 0x66f00000 (57432671) dtb @ 0x47c80000 (311591)
+boot_linux_fdt:640: lk finished --> jump to linux kernel 64Bit
+[PROFILE] ::: gz_unmap2() takes 190 ms
