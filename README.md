@@ -92,7 +92,7 @@ Hide your serial number and IMEI in screenshots.
 - **Fenrir** ([vrtcode/fenrir](https://github.com/vrtcode/fenrir)): the patched lk Morpheus is built on. See the Fenrir
   post for the base file and its sharing terms.
 - **Fenrir for the X6833B and X678B**: KazeTheLight, on Telegram (X6833B testing: yuutazen and mozzkaa).
-- **Testing** (all on Telegram): tawsif4606 (X6833B), hadzz_ext (X678B), obsvg216 (POVA 5, LH7n), myutaka (MegaPad 11, T1101).
+- **Testing** (all on Telegram): tawsif4606 (X6833B, also made the flashable zip), hadzz_ext (X678B), obsvg216 (POVA 5, LH7n), myutaka (MegaPad 11, T1101).
 - **LH7n base lk**: Gray Raven (OxygenOS port, Fenrir included).
 - **font_10x18**: from AOSP `bootable/recovery` (Apache License 2.0).
 
